@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),fs=require('fs');const U=require('url').pathToFileURL(require('path').join(__dirname,'..','index.html')).href;(async()=>{const b=await chromium.launch();
+const {chromium}=require('playwright'),fs=require('fs');const U=require('url').pathToFileURL(require('path').join(__dirname,'..','public','index.html')).href;(async()=>{const b=await chromium.launch();
 const png=async(p,k)=>Buffer.from((await p.evaluate(k=>{const c=document.createElement('canvas');c.width=k=='photo'?1600:1080;c.height=1080;const x=c.getContext('2d');x.fillStyle='#07f';x.fillRect(0,0,c.width,1080);if(k=='ok')x.clearRect(200,200,680,680);return c.toDataURL()},k)).split(',')[1],'base64');
 const file=(n,buffer)=>({name:n,mimeType:'image/png',buffer});
 const views=['home','explore','frame-eid','pricing','login','signup','create'];

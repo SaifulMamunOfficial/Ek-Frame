@@ -7,10 +7,12 @@ const t=k=>LANGS[lang].text[k]??LANGS.en.text[k]??k,num=n=>n.toLocaleString(LANG
 const title=f=>f.title||t(f.id),desc=f=>f.title?f.desc:t(f.id+'D'),demo=f=>DEMO[Math.max(0,F.indexOf(f))%DEMO.length];
 const put=(e,k)=>{e.dataset.t=k;e.textContent=t(k)},say=k=>put($('msg'),k),fsay=k=>put($('fmsg'),k);
 // তালিকা
-const thumb=(c,f)=>{const z=c.clientWidth>330?900:560;c.width=c.height=z;const x=c.getContext('2d');x.scale(z/1080,z/1080);x.drawImage(demo(f),0,0,1080,1080);deco(x,f,title(f),'')};
+const thumb=(c,f)=>{const z=c.clientWidth>330?900:560;c.width=c.height=z;const x=c.getContext('2d');x.scale(z/1080,z/1080);x.drawImage(demo(f),0,0,1080,1080);deco(x,f,title(f),'');if(f.src&&!f.got.small)f.need('small').then(()=>c.isConnected&&thumb(c,f),()=>{})};
+// ঠিকানা: সার্ভারে আসল পথ, ফাইল হিসেবে খুললে #
+const here=()=>LIVE?LIVE.key():location.hash.slice(1)||'home',go=k=>{if(!LIVE)return location.hash=k;if(k!=here()||location.search)history.pushState(null,'',LIVE.url(k));visit()};
 const cards=(el,fs)=>{el.innerHTML=fs.map(f=>`<a href="#frame-${f.id}"><canvas></canvas><h3>${esc(title(f))}</h3>${esc(desc(f))}</a>`).join('');fs.forEach((f,i)=>thumb(el.children[i].firstChild,f))};
 const has=(f,q)=>[f.title,f.desc,...Object.values(LANGS).flatMap(l=>[l.text[f.id],l.text[f.id+'D'],l.text[f.c]])].some(v=>v?.toLowerCase().includes(q));
-function list(){const q=$('q').value.trim().toLowerCase(),r=F.filter(f=>(cat=='all'||f.c==cat)&&(!q||has(f,q)));cards($('list'),r);if(!r.length)$('list').innerHTML=`<p>${t('none')}</p>`;$('count').textContent=num(r.length)+(lang=='bn'?'':' ')+t('found');
+function list(){const q=$('q').value.trim().toLowerCase(),r=F.filter(f=>(cat=='all'||f.c==cat)&&(!q||has(f,q)));cards($('list'),r);LIVE?.search(q,cat,list);if(!r.length)$('list').innerHTML=`<p>${t('none')}</p>`;$('count').textContent=num(r.length)+(lang=='bn'?'':' ')+t('found');
  $('cats').innerHTML=['all',...new Set(F.map(f=>f.c))].map(c=>`<button data-c="${c}" aria-pressed="${c==cat}">${t(c)}</button>`).join('');all('#cats button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;list()})}
 const next=()=>{const n=new Date,d0=new Date(n.getFullYear(),n.getMonth(),n.getDate());return[[2,21,'ekushey','ekushey'],[3,26,'indep','bijoy'],[4,14,'boishakh','boishakh'],[6,5,'envi','gach'],[6,14,'blood','rokto'],[12,16,'bijoy','bijoy']].map(([m,d,k,f])=>{let x=new Date(d0.getFullYear(),m-1,d);if(x<d0)x=new Date(d0.getFullYear()+1,m-1,d);return{k,f,n:Math.round((x-d0)/864e5),day:x.toLocaleDateString(LANGS[lang].locale,{day:'numeric',month:'long'})}}).sort((a,b)=>a.n-b.n)};
 function days(){const r=next();$('days').innerHTML=r.slice(0,4).map(o=>`<a href="#frame-${o.f}"><b>${o.n?num(o.n):t('today')}</b><span>${o.n?t('days'):''}</span><h3>${t(o.k)}</h3><span>${o.day}</span></a>`).join('');
@@ -20,9 +22,9 @@ function prices(){all('[data-bill]').forEach(b=>b.setAttribute('aria-pressed',b.
 // ছবি বসানো
 const cv=$('cv'),cx=cv.getContext('2d');
 function draw(){const im=img||demo(cur),q=s.r%2,w=im.width,h=im.height,k=1080/Math.min(w,h)*s.z,mx=((q?h:w)*k-1080)/2+300,my=((q?w:h)*k-1080)/2+300;s.x=Math.max(-mx,Math.min(mx,s.x));s.y=Math.max(-my,Math.min(my,s.y));
- cx.fillStyle='#fff';cx.fillRect(0,0,1080,1080);cx.save();cx.translate(540+s.x,540+s.y);cx.rotate(s.r*T/4);cx.scale(k,k);cx.drawImage(im,-w/2,-h/2);cx.restore();deco(cx,cur,title(cur),$('name').value.trim())}
+ cx.fillStyle='#fff';cx.fillRect(0,0,1080,1080);cx.save();cx.translate(540+s.x,540+s.y);cx.rotate(s.r*T/4);cx.scale(k,k);cx.drawImage(im,-w/2,-h/2);cx.restore();deco(cx,cur,title(cur),$('name').value.trim());if(cur.src&&!cur.got.big){const f=cur;f.need('big').then(()=>cur==f&&draw(),()=>{})}}
 const reset=()=>{s={x:0,y:0,z:1,r:0};$('zoom').value=1;draw()},zoom=z=>{z=Math.max(1,Math.min(4,z));s.x*=z/s.z;s.y*=z/s.z;s.z=z;$('zoom').value=z;draw()};
-function page(){const o=pages.owner(cur);$('tb').innerHTML=o?`<small>${t('by')}</small> <a href="#creator-${o.id}">${esc(t(o.id))}</a>`:'';$('tr').hash='report-'+cur.id;$('tt').textContent=title(cur);$('td').textContent=desc(cur);draw();cards($('more'),F.filter(f=>f!=cur).sort((a,b)=>(b.c==cur.c)-(a.c==cur.c)).slice(0,4))}
+function page(){const o=pages.owner(cur);$('tb').innerHTML=o?`<small>${t('by')}</small> <a href="#creator-${o.id}">${esc(o.name??t(o.id))}</a>`:'';$('tr').setAttribute('href','#report-'+cur.id);$('tt').textContent=title(cur);$('td').textContent=desc(cur);draw();cards($('more'),F.filter(f=>f!=cur).sort((a,b)=>(b.c==cur.c)-(a.c==cur.c)).slice(0,4))}
 const load=async(file,max)=>{const b=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c};
 $('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{img=await load(f,2400);reset();$('out').textContent='';say('drag')}catch{say('badimg')}};
 const P=new Map;let gap=0;
@@ -34,9 +36,9 @@ $('zoom').oninput=e=>zoom(+e.target.value);$('rot').onclick=()=>{s.r=(s.r+1)%4;[
 let dl=null;const inFrame=!!window.claude?.use;if(inFrame)window.claude.use('downloads').then(d=>dl=d,()=>{});
 // 'saved' = হোস্ট অ্যাপ রেখেছে, 'saving' = ব্রাউজার নামাচ্ছে, null = হলো না
 const saveFile=async(b,n)=>{try{if(dl){await dl.save({filename:n,data:b});return'saved'}if(!inFrame){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();return'saving'}}catch{}return null};
-$('save').onclick=async()=>{const b=await new Promise(r=>cv.toBlob(r,'image/png')),r=await saveFile(b,'ek-frame-photo.png');if(r)return say(r);
+$('save').onclick=async()=>{if(cur.src)try{await cur.need('big');draw()}catch{return say('eNet')}LIVE?.count(cur,'save');const b=await new Promise(r=>cv.toBlob(r,'image/png')),r=await saveFile(b,'ek-frame-photo.png');if(r)return say(r);
  const i=new Image;i.alt=t('done');i.src=URL.createObjectURL(b);$('out').replaceChildren(i);say('hold')};
-const pages=PAGES.init({$,all,t,num,esc,thumb,cards,put,title,saveFile,getLang:()=>lang});
+const pages=PAGES.init({go,$,all,t,num,esc,thumb,cards,put,title,saveFile,getLang:()=>lang});
 // ক্যাম্পেইন তৈরি
 function preview(){const c=$('cp').getContext('2d');c.drawImage(DEMO[0],0,0);if(own)c.drawImage(own,0,0,1080,1080);else{c.strokeStyle='#0f5257';c.lineWidth=8;c.setLineDash([36,26]);c.strokeRect(50,50,980,980);c.setLineDash([])}}
 $('frame').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.type!='image/png')return fsay('type');if(f.size>5242880)return fsay('big');
@@ -44,7 +46,7 @@ $('frame').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
 $('cf').onsubmit=e=>{e.preventDefault();if(!own)return fsay('need');const n=F.filter(f=>f.title).length+1;F.push({id:'own-'+n,title:$('ct').value.trim(),desc:$('cd').value.trim(),c:$('cc').value,img:own});own=null;e.target.reset();fsay('wait');preview();fill();location.hash='frame-own-'+n};
 // লগইন এখনো যুক্ত নয়: কিছু পাঠানো বা রাখা হয় না
 all('[data-auth]').forEach(f=>{const no=()=>{f.querySelectorAll('[type=password]').forEach(i=>i.value='');put(f.querySelector('[role=status]'),'noauth')};f.onsubmit=e=>{e.preventDefault();no()};f.querySelector('[data-nope]').onclick=no});
-all('[data-search]').forEach(f=>f.onsubmit=e=>{e.preventDefault();$('q').value=f.querySelector('input').value;cat='all';list();location.hash='explore'});
+all('[data-search]').forEach(f=>f.onsubmit=e=>{e.preventDefault();$('q').value=f.querySelector('input').value;cat='all';list();go('explore')});
 all('[data-topic]').forEach(a=>a.onclick=()=>{cat=a.dataset.topic;$('q').value='';list()});
 $('q').oninput=list;all('[data-bill]').forEach(b=>b.onclick=()=>{bill=b.dataset.bill;prices()});
 // পেজ বদল
@@ -61,10 +63,10 @@ head.addEventListener('focusout',e=>{if(e.relatedTarget&&!head.contains(e.relate
 const fq=$('fq'),fr=$('fr'),opts=()=>all('#fr a');let at=-1;
 const mark=n=>{const r=opts();at=r.length?(n+r.length)%r.length:-1;r.forEach((a,i)=>a.setAttribute('aria-selected',i==at));if(at<0)return fq.removeAttribute('aria-activedescendant');fq.setAttribute('aria-activedescendant',r[at].id);r[at].scrollIntoView({block:'nearest'})};
 const hide=()=>{fr.hidden=true;at=-1;fq.setAttribute('aria-expanded',false);fq.removeAttribute('aria-activedescendant')},leave=()=>{hide();head.classList.remove('finding')};
-function seek(){const v=fq.value.trim().toLowerCase();if(!v)return hide();const fs=F.filter(f=>has(f,v)).slice(0,5),ps=['explore','create','pricing','how','faq','login','signup',...pages.search].filter(k=>Object.values(LANGS).some(l=>l.text[k].toLowerCase().includes(v))).slice(0,6),who=pages.creators.filter(c=>Object.values(LANGS).some(l=>l.text[c.id].toLowerCase().includes(v)));let n=0;const opt=(h,b)=>`<a role="option" tabindex="-1" aria-selected="false" id="fo${n++}" href="#${h}">${b}</a>`;
- fr.innerHTML=(fs.length?`<h3 role="presentation">${t('frames')}</h3>`+fs.map(f=>opt('frame-'+f.id,`<canvas></canvas><span><b>${esc(title(f))}</b><small>${esc(desc(f))}</small></span>`)).join('')+opt('explore',`<b data-all>${t('allres')}</b>`):'')+(who.length?`<h3 role="presentation">${t('creators')}</h3>`+who.map(c=>opt('creator-'+c.id,`<b>${t(c.id)}</b>`)).join(''):'')+(ps.length?`<h3 role="presentation">${t('pages')}</h3>`+ps.map(k=>opt(k,`<b>${t(k)}</b>`)).join(''):'')||`<p>${t('none')}</p>`;
+function seek(){const v=fq.value.trim().toLowerCase();if(!v)return hide();const fs=F.filter(f=>has(f,v)).slice(0,5),ps=['explore','create','pricing','how','faq','login','signup',...pages.search].filter(k=>Object.values(LANGS).some(l=>l.text[k].toLowerCase().includes(v))).slice(0,6),who=pages.creators.filter(c=>(c.name?[c.name]:Object.values(LANGS).map(l=>l.text[c.id])).some(n=>n.toLowerCase().includes(v))).slice(0,4);let n=0;const opt=(h,b)=>`<a role="option" tabindex="-1" aria-selected="false" id="fo${n++}" href="#${h}">${b}</a>`;
+ fr.innerHTML=(fs.length?`<h3 role="presentation">${t('frames')}</h3>`+fs.map(f=>opt('frame-'+f.id,`<canvas></canvas><span><b>${esc(title(f))}</b><small>${esc(desc(f))}</small></span>`)).join('')+(LIVE?'':opt('explore',`<b data-all>${t('allres')}</b>`)):'')+(LIVE?opt('explore',`<b data-all>${t('allres')}</b>`):'')+(who.length?`<h3 role="presentation">${t('creators')}</h3>`+who.map(c=>opt('creator-'+c.id,`<b>${esc(c.name??t(c.id))}</b>`)).join(''):'')+(ps.length?`<h3 role="presentation">${t('pages')}</h3>`+ps.map(k=>opt(k,`<b>${t(k)}</b>`)).join(''):'')||`<p>${t('none')}</p>`;
  all('#fr canvas').forEach((c,i)=>thumb(c,fs[i]));at=-1;fq.removeAttribute('aria-activedescendant');fr.hidden=false;fq.setAttribute('aria-expanded',true)}
-const results=()=>{$('q').value=fq.value;cat='all';list();leave();fq.blur();location.hash='explore'};
+const results=()=>{$('q').value=fq.value;cat='all';list();leave();fq.blur();go('explore')};
 const seekOpen=()=>{show();if(drawer.open)drawer.close();head.classList.add('finding');fq.focus();fq.select()};
 all('[data-find]').forEach(b=>b.onclick=seekOpen);$('fx').onclick=()=>{fq.value='';hide();fq.focus()};$('fb').onclick=()=>{fq.value='';leave();$('fm').focus()};all('#find button').forEach(b=>b.onpointerdown=e=>e.preventDefault());fq.oninput=seek;fq.onfocus=()=>{show();seek()};
 $('find').onsubmit=e=>{e.preventDefault();if(at>=0)opts()[at].click();else if(fq.value.trim())results();else fq.focus()};
@@ -74,12 +76,16 @@ fq.onkeydown=e=>{if((e.key=='ArrowDown'||e.key=='ArrowUp')&&!fr.hidden){e.preven
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();seekOpen()}else if(e.key=='Escape'){const b=tabs.find(isOpen);if(b){show();b.focus()}}});
 const drawer=$('drawer');$('menu').onclick=()=>drawer.showModal();$('shut').onclick=()=>drawer.close();drawer.onclick=e=>{if(e.target==drawer||e.target.closest('a'))drawer.close()};
 const HOME=['explore','pricing','create','login','signup'];
-function route(){const h=location.hash.slice(1)||'home',sec=$('s-'+h),f=h.startsWith('frame-')&&F.find(f=>'frame-'+f.id==h);let v,name='';
+function route(){const h=LIVE?shown:here(),sec=$('s-'+h),f=h.startsWith('frame-')&&(F.find(f=>'frame-'+f.id==h)||LIVE?.byId(h.slice(6)));let v,name='';
  if(f)v='frame',name=title(f);else if(h=='home'||sec)v='home';else if(HOME.includes(h))v=h,name=t(h);else{const[,p,id]=h.match(/^([a-z]+)(?:-(.+))?$/)||[];v=p&&p!='frame'&&(p!='creator'||id)&&document.querySelector(`[data-v="${p}"]`)?p:'notfound';name=v=='notfound'?null:pages.open(v,id);if(name==null)v='notfound',name=t(v)}
- all('[data-v]').forEach(e=>e.hidden=e.dataset.v!=v);all('nav a:not([data-topic])').forEach(a=>a.hash=='#'+h||a.hash=='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ all('[data-v]').forEach(e=>e.hidden=e.dataset.v!=v);all('nav a:not([data-topic])').forEach(a=>[h,v].includes(a.dataset.k??a.hash.slice(1))?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(f){if(f!=cur){cur=f;$('msg').textContent='';delete $('msg').dataset.t;$('out').textContent=''}page()}
- document.title=(name?name+' · ':'')+t('brand');sec?sec.scrollIntoView():scrollTo({top:0,behavior:'instant'})}
-addEventListener('hashchange',()=>{show();route()});
+ document.title=(name?name+' · ':'')+t('brand');sec?sec.scrollIntoView():scrollTo({top:0,behavior:'instant'});LIVE?.after(v,f)}
+// সার্ভারে: আগে তথ্য আনা, তারপর পেজ দেখানো
+let shown='home',turn=0;
+async function visit(){const k=here(),n=++turn;show();try{const to=await LIVE.load(k);if(n!=turn)return;if(to&&to!='notfound'){history.replaceState(null,'',LIVE.url(to));return visit()}shown=to||k;route()}catch(e){if(n==turn){if(e?.code=='login'){LIVE.setUser(null);return go('login')}LIVE.say(LIVE.err(e))}}}
+if(!LIVE)addEventListener('hashchange',()=>{show();route()});
+LIVE?.wire({$,all,t,put,esc,go,show:visit,paint:()=>paint(),getOwn:()=>own,clearOwn(){own=null;preview()}});
 // ভাষা ও মোড
 const sys=matchMedia('(prefers-color-scheme:dark)'),dark=()=>root.dataset.theme?root.dataset.theme=='dark':sys.matches,mode=()=>{const d=dark(),k=d?'light':'dark',b=$('mode');b.setAttribute('aria-label',t(k));b.title=t(k);b.dataset.on=d?'dark':'light'};
 $('mode').onclick=()=>{root.dataset.theme=dark()?'light':'dark';store('ek-theme',root.dataset.theme);mode()};sys.onchange=mode;new MutationObserver(mode).observe(root,{attributeFilter:['data-theme']});
@@ -89,7 +95,7 @@ const paint=()=>{days();all('[data-th]').forEach(c=>thumb(c,F.find(f=>f.id==c.da
 function fill(){root.lang=lang;root.dir=LANGS[lang].dir;all('[data-lang]').forEach(e=>e.value=lang);
  all('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));all('[data-p]').forEach(e=>e.placeholder=t(e.dataset.p));all('[data-a]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.a)));
  const c=$('cc').value;$('cc').innerHTML=['national','festival','social','campus'].map(k=>`<option value="${k}">${t(k)}</option>`).join('');if(c)$('cc').value=c;mode();prices();paint()}
-const start=d=>{if(d?.s){s=d.s;$('zoom').value=s.z;$('name').value=d.n||'';$('ct').value=d.ct||'';$('cd').value=d.cd||''}fill();route()};
+const start=d=>{if(d?.s){s=d.s;$('zoom').value=s.z;$('name').value=d.n||'';$('ct').value=d.ct||'';$('cd').value=d.cd||''}fill();LIVE?visit():route()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({s,n:$('name').value,ct:$('ct').value,cd:$('cd').value}));hot?.ready?hot.ready(start):start(hot?.data);
 Promise.all(['বিজয়','A'].map(x=>document.fonts.load('600 72px "Anek Bangla"',x))).then(paint,()=>{});
 }

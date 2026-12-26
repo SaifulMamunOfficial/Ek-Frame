@@ -62,7 +62,8 @@ p|We look at the request and compare the two works. If it holds up, the campaign
 h|If your campaign was removed by mistake|ভুল করে আপনার ক্যাম্পেইন সরানো হলে
 p|Reply through the contact page and explain why you have the right to use the work. We will look at it again.|যোগাযোগের পেজ থেকে লিখুন, কেন এই কাজ ব্যবহারের অধিকার আপনার আছে। আমরা আবার দেখব।`};
 for(const k in DOCS)DOCS[k]=DOCS[k].split('\n').map((l,i)=>{const[tag,en,bn]=l.split('|');LANGS.en.text[k+i]=en;LANGS.bn.text[k+i]=bn;return[tag,k+i]});
-addText(`about|About us|আমাদের সম্পর্কে
+addText(`logout|Log out|লগ আউট
+about|About us|আমাদের সম্পর্কে
 contact|Contact|যোগাযোগ
 help|Help centre|সহায়তা কেন্দ্র
 creators|Creators|ক্রিয়েটর
