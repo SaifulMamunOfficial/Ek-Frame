@@ -176,4 +176,6 @@ faqN|Photos, accounts and file rules|ছবি, অ্যাকাউন্ট �
 search|Search|সার্চ
 pages|Pages|পেজ
 frames|Frames|ফ্রেম
+clearS|Clear search|সার্চ মুছুন
+closeS|Close search|সার্চ বন্ধ করুন
 allres|See all results|সব ফলাফল দেখুন`.split('\n').forEach(l=>{const[k,en,bn]=l.split('|');LANGS.en.text[k]=en;LANGS.bn.text[k]=bn});

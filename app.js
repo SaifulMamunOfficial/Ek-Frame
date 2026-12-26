@@ -46,7 +46,7 @@ all('[data-search]').forEach(f=>f.onsubmit=e=>{e.preventDefault();$('q').value=f
 all('[data-topic]').forEach(a=>a.onclick=()=>{cat=a.dataset.topic;$('q').value='';list()});
 $('q').oninput=list;all('[data-bill]').forEach(b=>b.onclick=()=>{bill=b.dataset.bill;prices()});
 // পেজ বদল
-const ICON={down:'M6 9l6 6 6-6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.500 16.500 21 21',x:'M5 5l14 14M19 5 5 19',flag:'M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0',moon:'M20 14a8 8 0 1 1-9-10 6.500 6.500 0 0 0 9 10z',heart:'M12 20C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 12 19 15 12 20z',cap:'M2 9l10-5 10 5-10 5zM6 11.500V16c3 3 9 3 12 0v-4.500',plus:'M12 5v14M5 12h14',steps:'M4 19h5v-5h5V9h6',tag:'M4 4h8l8 8-8 8-8-8zM8 8h.01',ask:'M9 9a3 3 0 1 1 4 3c-1 .500-1 1-1 2M12 17.500h.01',home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'};
+const ICON={back:'M19 12H5M11 6l-6 6 6 6',down:'M6 9l6 6 6-6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.500 16.500 21 21',x:'M5 5l14 14M19 5 5 19',flag:'M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0',moon:'M20 14a8 8 0 1 1-9-10 6.500 6.500 0 0 0 9 10z',heart:'M12 20C5 15 3 12 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 12 19 15 12 20z',cap:'M2 9l10-5 10 5-10 5zM6 11.500V16c3 3 9 3 12 0v-4.500',plus:'M12 5v14M5 12h14',steps:'M4 19h5v-5h5V9h6',tag:'M4 4h8l8 8-8 8-8-8zM8 8h.01',ask:'M9 9a3 3 0 1 1 4 3c-1 .500-1 1-1 2M12 17.500h.01',home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'};
 all('[data-i]').forEach(e=>e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[e.dataset.i]}"/></svg>`);
 // ড্রপডাউন: মাউস, স্পর্শ ও কিবোর্ড
 const tabs=all('[data-menu]'),head=document.querySelector('header');let wait=0,opened=0;
@@ -64,13 +64,12 @@ function seek(){const v=fq.value.trim().toLowerCase();if(!v)return hide();const 
  all('#fr canvas').forEach((c,i)=>thumb(c,fs[i]));at=-1;fq.removeAttribute('aria-activedescendant');fr.hidden=false;fq.setAttribute('aria-expanded',true)}
 const results=()=>{$('q').value=fq.value;cat='all';list();leave();fq.blur();location.hash='explore'};
 const seekOpen=()=>{show();if(drawer.open)drawer.close();head.classList.add('finding');fq.focus();fq.select()};
-all('[data-find]').forEach(b=>b.onclick=seekOpen);$('fx').onclick=()=>{fq.value='';leave();$('fm').focus()};fq.oninput=seek;fq.onfocus=()=>{show();seek()};
-$('find').onsubmit=e=>{e.preventDefault();if(at>=0)opts()[at].click();else if(fq.value.trim())results()};
+all('[data-find]').forEach(b=>b.onclick=seekOpen);$('fx').onclick=()=>{fq.value='';hide();fq.focus()};$('fb').onclick=()=>{fq.value='';leave();$('fm').focus()};all('#find button').forEach(b=>b.onpointerdown=e=>e.preventDefault());fq.oninput=seek;fq.onfocus=()=>{show();seek()};
+$('find').onsubmit=e=>{e.preventDefault();if(at>=0)opts()[at].click();else if(fq.value.trim())results();else fq.focus()};
 fr.onpointerdown=e=>e.preventDefault();fr.onclick=e=>{const a=e.target.closest('a');if(!a)return;if(a.querySelector('[data-all]')){e.preventDefault();return results()}fq.value='';leave();fq.blur()};
 fq.onblur=e=>{if(!$('find').contains(e.relatedTarget))leave()};
 fq.onkeydown=e=>{if((e.key=='ArrowDown'||e.key=='ArrowUp')&&!fr.hidden){e.preventDefault();mark(at<0&&e.key=='ArrowUp'?-1:at+(e.key=='ArrowDown'?1:-1))}else if(e.key=='Escape'){e.preventDefault();if(fr.hidden)fq.blur();else hide()}};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();seekOpen()}else if(e.key=='Escape'){const b=tabs.find(isOpen);if(b){show();b.focus()}}});
-if(/Mac|iP/.test(navigator.platform))document.querySelector('kbd').textContent='⌘ K';
 const drawer=$('drawer');$('menu').onclick=()=>drawer.showModal();$('shut').onclick=()=>drawer.close();drawer.onclick=e=>{if(e.target==drawer||e.target.closest('a'))drawer.close()};
 function route(){const h=location.hash.slice(1)||'home',sec=$('s-'+h),f=h.startsWith('frame-')&&F.find(f=>'frame-'+f.id==h);let v=f?'frame':sec?'home':h;if(!document.querySelector(`[data-v="${v}"]`))v='home';if(v=='frame'&&!f)v='explore';
  all('[data-v]').forEach(e=>e.hidden=e.dataset.v!=v);all('nav a:not([data-topic])').forEach(a=>a.hash=='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
