@@ -21,4 +21,6 @@ const google = e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOG
 const ipOf = c => e.IP_HEADER ? c.req.header(e.IP_HEADER) : getConnInfo(c).remote.address;
 const app = await makeApp({ pool, auth: makeAuth({ pool, secret, baseURL, mail, google }), secret, payNote: e.PAY_NOTE || '', baseURL, mail, google, ipOf });
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Ek Frame is running at ${baseURL}`));
+const remind = () => app.remind().catch(e => console.error('reminders failed:', e.message));
+remind(); setInterval(remind, 3600e3).unref();
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => server.close(() => pool.end().then(() => process.exit())));

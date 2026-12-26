@@ -13,6 +13,7 @@ const PAGES = ['explore', 'create', 'pricing', 'how', 'faq', 'login', 'signup', 
 const BUILTIN = ['bijoy', 'boishakh', 'rokto', 'milon', 'ekushey', 'eid', 'gach', 'nobin'];
 const CATS = ['national', 'festival', 'social', 'campus'], REASONS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'], TOPICS = ['coT1', 'coT2', 'coT3', 'coT4'];
 const TODAY = `(now() at time zone 'Asia/Dhaka')::date`;
+const SRC = ['facebook', 'messenger', 'whatsapp', 'instagram', 'search', 'site', 'direct', 'other'], DEV = ['phone', 'tablet', 'computer'], RANGE = [7, 30, 91, 364];
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const text = (v, max) => { const s = typeof v == 'string' ? v.replace(/\u0000/g, '').trim() : ''; return s.length <= max ? s : null; };
 const isMail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -73,7 +74,7 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   async function me(c) {
     if (c.get('me') !== undefined) return c.get('me');
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
-    const [u] = s ? await q(`select u.id, u.name, u.email, u."emailVerified" as verified, u.bio, u.role, ${PLAN} as plan, u."planUntil" as until, u."mailMilestone" as mm, u."mailReport" as mr,
+    const [u] = s ? await q(`select u.id, u.name, u.email, u."emailVerified" as verified, u.bio, u.role, ${PLAN} as plan, u.plan as had, u."planUntil" as until, u."mailMilestone" as mm, u."mailReport" as mr,
       (select coalesce(json_agg(json_build_object('id', o.id, 'name', o.name)), '[]') from team t join "user" o on o.id = t.owner_id where t.member_id = u.id and not o.suspended and o.plan = 'institution' and (o."planUntil" is null or o."planUntil" > now())) as teams
       from "user" u where u.id = $1 and not u.suspended`, [s.user.id]) : [];
     c.set('me', u || null);
@@ -81,12 +82,13 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   }
   const self = async u => {
     if (!u) return null;
-    const [[order], invites, team, [brand]] = await Promise.all([
+    const [[order], invites, team, [brand], orders] = await Promise.all([
       q(`select cycle, amount, ref from plan_order where user_id = $1 and state = 'pending'`, [u.id]),
       !mail || u.verified ? q('select t.id::text, o.name from team t join "user" o on o.id = t.owner_id where t.email = $1 and t.member_id is null', [u.email]) : [],
       q('select t.id::text, t.email, t.member_id is not null as joined from team t where t.owner_id = $1 order by t.id', [u.id]),
-      q('select colour, logo is not null as logo from brand where user_id = $1', [u.id])]);
-    return { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin', plan: u.plan, until: u.plan == 'starter' ? null : u.until, max: MAX_FRAMES[u.plan], mm: u.mm, mr: u.mr, teams: u.teams, order: order || null, invites, team, brand: brand || null };
+      q('select colour, logo is not null as logo from brand where user_id = $1', [u.id]),
+      q('select cycle, amount, state, created_at as at from plan_order where user_id = $1 order by created_at desc limit 12', [u.id])]);
+    return { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin', plan: u.plan, until: u.plan == 'starter' ? null : u.until, ended: u.plan == 'starter' && u.had != 'starter' ? u.until : null, orders, max: MAX_FRAMES[u.plan], mm: u.mm, mr: u.mr, teams: u.teams, order: order || null, invites, team, brand: brand || null };
   };
   const json = async c => { try { const b = await c.req.json(); return b && typeof b == 'object' ? b : {}; } catch { return {}; } };
   // নোটিফিকেশন: মেইল না গেলে মূল কাজ আটকায় না
@@ -152,9 +154,15 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
 
   app.post('/api/count/:id', async c => {
     if (limited('count' + c.get('ip'), 1200)) return no(c, 'slow', 429);
-    const id = c.req.param('id'), col = (await json(c)).k == 'save' ? 'saves' : 'visits', { level, r } = await look(c, id);
+    const id = c.req.param('id'), b = await json(c), k = b.k, { level, r } = await look(c, id);
+    if (!['visit', 'pick', 'save', 'share'].includes(k)) return no(c, 'fields');
     if (level != 'open') return c.json({ ok: true });
-    await q(`insert into daily (campaign_id, day, ${col}) values ($1, ${TODAY}, 1) on conflict (campaign_id, day) do update set ${col} = daily.${col} + 1`, [id]);
+    const col = { visit: 'visits', save: 'saves' }[k], add = [];
+    if (k == 'visit') add.push(['src', SRC.includes(b.src) ? b.src : 'other'], ['dev', DEV.includes(b.dev) ? b.dev : 'computer'], ['hour', null]);
+    if (k == 'save') { if (r.fr.includes(b.frame)) add.push(['frame', String(b.frame)]); if (b.first === true) add.push(['step', 'made']); }
+    if (k == 'pick' || k == 'share') add.push(['step', k]);
+    if (col) await q(`insert into daily (campaign_id, day, ${col}) values ($1, ${TODAY}, 1) on conflict (campaign_id, day) do update set ${col} = daily.${col} + 1`, [id]);
+    if (add.length) await q(`insert into tally (campaign_id, day, kind, key, n) select $1, ${TODAY}, x.kind, coalesce(x.key, extract(hour from now() at time zone 'Asia/Dhaka')::int::text), 1 from unnest($2::text[], $3::text[]) x(kind, key) on conflict (campaign_id, day, kind, key) do update set n = tally.n + 1`, [id, add.map(x => x[0]), add.map(x => x[1])]);
     if (col == 'saves' && mail) {
       const [{ n }] = await q('select sum(saves)::int as n from daily where campaign_id = $1', [id]), m = MILESTONES.findLast(x => n >= x);
       if (m && (await q('update campaign set milestone = $2 where id = $1 and milestone < $2 returning id', [id, m])).length)
@@ -237,10 +245,38 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   app.get('/api/mine', async c => {
     const u = await me(c);
     if (!u) return no(c, 'login', 401);
-    const list = await q(`select ${COLS}, c.paused, c.hidden, c.visibility as vis, c.code ${FROM} where ${MANAGES('$1')} order by c.created_at desc`, [u.id]);
-    const days = await q(`select g.d::date::text as day, d.campaign_id as id, d.visits as v, d.saves as s from generate_series(${TODAY} - 13, ${TODAY}, interval '1 day') g(d) left join daily d on d.day = g.d::date and d.campaign_id = any($1) order by g.d`, [list.map(r => r.id)]);
-    const dates = [...new Set(days.map(d => d.day))], at = new Map(days.map(d => [d.id + d.day, d]));
-    return c.json(list.map(r => ({ ...r, days: dates.map(day => { const x = at.get(r.id + day); return { day, v: x?.v ?? 0, s: x?.s ?? 0 }; }) })));
+    return c.json(await q(`select ${COLS}, c.paused, c.hidden, c.visibility as vis, c.code, d.tv, d.ts ${FROM}
+      cross join lateral (select coalesce(sum(visits), 0)::int as tv, coalesce(sum(saves), 0)::int as ts from daily where campaign_id = c.id) d
+      where ${MANAGES('$1')} order by c.created_at desc`, [u.id]));
+  });
+  // ফলাফল: ফ্রি প্ল্যানে ৭ দিন, পেইড প্ল্যানে এক বছর পর্যন্ত আর বিস্তারিত
+  app.get('/api/stats', async c => {
+    const u = await me(c), one = c.req.query('id');
+    if (!u) return no(c, 'login', 401);
+    const list = await q(`select c.id, c.title, ${PLAN} as plan ${FROM} where ${MANAGES('$1')} and ($2::text is null or c.id = $2)`, [u.id, one || null]);
+    if (one && !list.length) return no(c, 'missing', 404);
+    const paid = (one ? list[0].plan : u.plan) != 'starter', want = +c.req.query('days'), n = paid ? RANGE.includes(want) ? want : 30 : 7, ids = list.map(x => x.id);
+    const span = `campaign_id = any($1) and day > ${TODAY} - $2::int`, group = kind => q(`select key, sum(n)::int as n from tally where ${span} and kind = $3 group by key order by n desc`, [ids, n, kind]);
+    const [days, [prev], [total], step, detail] = await Promise.all([
+      q(`select g.d::date::text as day, coalesce(sum(d.visits), 0)::int as v, coalesce(sum(d.saves), 0)::int as s from generate_series(${TODAY} - $2::int + 1, ${TODAY}, interval '1 day') g(d) left join daily d on d.day = g.d::date and d.campaign_id = any($1) group by g.d order by g.d`, [ids, n]),
+      q(`select coalesce(sum(visits), 0)::int as v, coalesce(sum(saves), 0)::int as s from daily where campaign_id = any($1) and day > ${TODAY} - 2 * $2::int and day <= ${TODAY} - $2::int`, [ids, n]),
+      q('select coalesce(sum(visits), 0)::int as v, coalesce(sum(saves), 0)::int as s from daily where campaign_id = any($1)', [ids]),
+      group('step'),
+      paid ? Promise.all([group('src'), group('dev'), group('hour'), one ? group('frame') : [], one ? [] : q(`select c.id, c.title, sum(d.saves)::int as n from daily d join campaign c on c.id = d.campaign_id where d.campaign_id = any($1) and d.day > ${TODAY} - $2::int group by c.id having sum(d.saves) > 0 order by n desc limit 8`, [ids, n])]) : null]);
+    const map = a => Object.fromEntries(a.map(x => [x.key, x.n])), st = map(step);
+    return c.json({ id: one || '', n, days, prev, total, made: st.made || 0, detail: detail && { pick: st.pick || 0, share: st.share || 0, src: map(detail[0]), dev: map(detail[1]), hour: map(detail[2]), frame: map(detail[3]), top: detail[4] } });
+  });
+  // নিজের সব তথ্য এক ফাইলে
+  app.get('/api/export', async c => {
+    const u = await me(c);
+    if (!u) return no(c, 'login', 401);
+    const [campaigns, daily, tally, orders, team] = await Promise.all([
+      q('select id, title, description, category, visibility, code, paused, created_at from campaign where owner_id = $1 order by created_at', [u.id]),
+      q('select d.campaign_id, d.day::text, d.visits, d.saves from daily d join campaign c on c.id = d.campaign_id where c.owner_id = $1 order by 1, 2', [u.id]),
+      q('select t.campaign_id, t.day::text, t.kind, t.key, t.n from tally t join campaign c on c.id = t.campaign_id where c.owner_id = $1 order by 1, 2', [u.id]),
+      q('select cycle, amount, ref, state, created_at from plan_order where user_id = $1 order by created_at', [u.id]),
+      q('select email from team where owner_id = $1', [u.id])]);
+    return c.json({ profile: { name: u.name, email: u.email, about: u.bio || '', plan: u.plan, planUntil: u.until }, campaigns, daily, details: tally, orders, team }, 200, { 'Content-Disposition': 'attachment; filename="ek-frame-data.json"', 'Cache-Control': 'no-store' });
   });
   app.patch('/api/campaigns/:id', async c => {
     const u = await me(c), b = await json(c), id = c.req.param('id');
@@ -307,13 +343,19 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   // অ্যাডমিন
   app.use('/api/admin', async (c, next) => { const u = await me(c); if (u?.role != 'admin') return no(c, 'missing', 404); await next(); });
   app.get('/api/admin', async c => {
-    const [reports, campaigns, users, messages, orders] = await Promise.all([
+    const like = '%' + (text(c.req.query('q'), 80) || '').replace(/[\\%_]/g, '\\$&') + '%';
+    const [reports, campaigns, users, messages, orders, [sum], days] = await Promise.all([
       q(`select r.id::text, r.reason, r.detail, r.email, r.state, c.id as cid, c.title, array(select f.id from frame f where f.campaign_id = c.id order by f.pos, f.id) as fr ${FROM} join report r on r.campaign_id = c.id order by r.state = 'open' desc, r.created_at desc limit 100`),
-      q(`select ${COLS}, c.hidden, c.paused ${FROM} order by c.created_at desc limit 100`),
-      q(`select u.id, u.name, u.email, u.role, u.suspended, ${PLAN} as plan from "user" u order by u."createdAt" desc limit 100`),
+      q(`select ${COLS}, c.hidden, c.paused ${FROM} where c.title ilike $1 or u.name ilike $1 or u.email ilike $1 order by c.created_at desc limit 100`, [like]),
+      q(`select u.id, u.name, u.email, u.role, u.suspended, ${PLAN} as plan, u."planUntil" as until from "user" u where u.name ilike $1 or u.email ilike $1 order by u."createdAt" desc limit 100`, [like]),
       q('select id::text, topic, name, email, body, done from message order by done, created_at desc limit 100'),
-      q(`select o.id::text, o.cycle, o.amount, o.ref, o.state, u.name, u.email from plan_order o join "user" u on u.id = o.user_id order by o.state = 'pending' desc, o.created_at desc limit 100`)]);
-    return c.json({ reports, campaigns, users, messages, orders });
+      q(`select o.id::text, o.cycle, o.amount, o.ref, o.state, u.name, u.email from plan_order o join "user" u on u.id = o.user_id where u.name ilike $1 or u.email ilike $1 or o.ref ilike $1 order by o.state = 'pending' desc, o.created_at desc limit 100`, [like]),
+      q(`select (select count(*)::int from "user") as users, (select count(*)::int from "user" where "createdAt" > now() - interval '30 days') as fresh,
+        (select count(*)::int ${FROM} where ${OPEN}) as live, (select count(*)::int from "user" u where ${PLAN} <> 'starter') as paying,
+        (select coalesce(sum(amount), 0)::int from plan_order where state = 'paid' and (paid_at at time zone 'Asia/Dhaka') >= date_trunc('month', now() at time zone 'Asia/Dhaka')) as income,
+        (select count(*)::int from plan_order where state = 'pending') as orders, (select count(*)::int from report where state = 'open') as reports, (select count(*)::int from message where not done) as messages`),
+      q(`select g.d::date::text as day, coalesce(sum(d.visits), 0)::int as v, coalesce(sum(d.saves), 0)::int as s from generate_series(${TODAY} - 29, ${TODAY}, interval '1 day') g(d) left join daily d on d.day = g.d::date group by g.d order by g.d`)]);
+    return c.json({ reports, campaigns, users, messages, orders, sum, days });
   });
   const ACT = {
     keep: id => q(`update report set state = 'kept' where id = $1::bigint returning id`, [id]),
@@ -331,7 +373,7 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
     // টাকা মিলিয়ে দেখার পর: মেয়াদ চলমান থাকলে তার শেষ থেকে বাড়ে
     paid: async id => {
       const r = await tx(async db => {
-        const { rows: [o] } = await db.query(`update plan_order set state = 'paid' where id = $1::bigint and state = 'pending' returning user_id, cycle`, [id]);
+        const { rows: [o] } = await db.query(`update plan_order set state = 'paid', paid_at = now() where id = $1::bigint and state = 'pending' returning user_id, cycle`, [id]);
         if (!o) return [];
         return (await db.query(`update "user" u set "planUntil" = case when ${PLAN} = 'institution' then u."planUntil" else greatest(now(), case when ${PLAN} = 'organiser' then u."planUntil" end) + $2::interval end, plan = case when ${PLAN} = 'institution' then plan else 'organiser' end where u.id = $1 returning u.id`, [o.user_id, o.cycle == 'y' ? '1 year' : '1 month'])).rows;
       });
@@ -339,6 +381,8 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
       return r;
     },
     unpaid: id => q(`update plan_order set state = 'cancelled' where id = $1::bigint and state = 'pending' returning id`, [id]),
+    // উপহার বা হাতে দেওয়া এক মাস
+    month: id => q(`update "user" u set plan = 'organiser', "planUntil" = greatest(now(), case when ${PLAN} = 'organiser' then u."planUntil" end) + interval '1 month' where id = $1 and ${PLAN} <> 'institution' returning id`, [id]),
     institution: id => q(`update "user" set plan = 'institution', "planUntil" = null where id = $1 returning id`, [id]),
     starter: id => q(`update "user" set plan = 'starter', "planUntil" = null where id = $1 returning id`, [id]),
     undone: id => q('update message set done = false where id = $1::bigint returning id', [id]),
@@ -348,6 +392,13 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
     if (!Object.hasOwn(ACT, b.act ?? '') || typeof b.id != 'string' || (numeric && !/^\d{1,18}$/.test(b.id))) return no(c, 'fields');
     return (await ACT[b.act](b.id)).length ? c.json({ ok: true }) : no(c, 'missing', 404);
   });
+  // প্রতি ঘণ্টায় চলে: মেয়াদ শেষের ৩ দিন আগে আর শেষ হলে একবার করে জানায়
+  app.remind = async () => {
+    const soon = await q(`update "user" set "warnedFor" = "planUntil" where plan = 'organiser' and "planUntil" between now() and now() + interval '3 days' and "warnedFor" is distinct from "planUntil" returning id`);
+    const over = await q(`update "user" set "endedFor" = "planUntil" where plan = 'organiser' and "planUntil" between now() - interval '3 days' and now() and "endedFor" is distinct from "planUntil" returning id`);
+    for (const x of soon) await notify(x.id, null, 'Ek Frame: your plan ends soon / আপনার প্ল্যানের মেয়াদ শেষ হচ্ছে', `Your Organiser plan ends within 3 days. Extend it to keep detailed results and photos without our mark.\nআপনার আয়োজক প্ল্যানের মেয়াদ ৩ দিনের মধ্যে শেষ হবে। বিস্তারিত ফলাফল ও চিহ্নছাড়া ছবি রাখতে মেয়াদ বাড়ান।\n\n${baseURL}/plan`);
+    for (const x of over) await notify(x.id, null, 'Ek Frame: your plan has ended / আপনার প্ল্যানের মেয়াদ শেষ', `Your Organiser plan has ended. Your campaigns and links still work, and your results are kept.\nআপনার আয়োজক প্ল্যানের মেয়াদ শেষ। ক্যাম্পেইন ও লিংক আগের মতোই চলবে, ফলাফলও রাখা আছে।\n\n${baseURL}/plan`);
+  };
   app.all('/api/*', c => no(c, 'missing', 404));
 
   // পেজ

@@ -33,7 +33,11 @@ Opening `public/index.html` directly shows a demo with sample data and no accoun
 - Plans: Starter, Organiser, Institution. Limits are enforced on the server
 - Institution: logo and colour on campaign pages, team members
 - Emails for milestones and reports, with on and off switches
-- Creator profiles, search, reports, contact messages, admin review desk
+- Dashboard with totals, a 30 day chart, plan summary and what the next plan adds
+- Results per campaign or all together: 7 days on Starter; up to a year on paid plans, with sources, devices, busiest hours, results by frame, each step from visit to share, and CSV download. Only totals are stored
+- Settings: profile, email, password, devices, notifications, own data download
+- Creator profiles, search, reports, contact messages, admin desk with site totals and search
+- Emails 3 days before a plan ends and when it has ended (checked hourly while the server runs)
 - English (default) and Bangla, light and night mode
 
 ## Taking payment

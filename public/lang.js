@@ -113,10 +113,10 @@ pl3d|For brands and large events|ব্র্যান্ড ও বড় আ�
 talk|Let’s talk|কথা বলে ঠিক হবে
 f11|1 frame per campaign|প্রতি ক্যাম্পেইনে ১টি ফ্রেম
 f12|Public campaign link|সবার জন্য উন্মুক্ত লিংক
-f13|Count of photos made|কতটি ছবি তৈরি হলো তার হিসাব
+f13|Visits and photos made, last 7 days|গত ৭ দিনের ভিজিট ও ছবির হিসাব
 f21|Up to 8 frames per campaign|প্রতি ক্যাম্পেইনে ৮টি পর্যন্ত ফ্রেম
 f22|Private and link-only campaigns|প্রাইভেট ও শুধু-লিংক ক্যাম্পেইন
-f23|Daily visits and saves|প্রতিদিনের ভিজিট ও সেভের হিসাব
+f23|Detailed results for up to a year|এক বছর পর্যন্ত বিস্তারিত ফলাফল
 f24|No Ek Frame mark on photos|ছবিতে এক ফ্রেমের চিহ্ন থাকবে না
 f31|Everything in Organiser|আয়োজক প্ল্যানের সবকিছু
 f32|Your logo and colours on the page|পেজে নিজের লোগো ও রং

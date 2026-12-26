@@ -29,7 +29,7 @@ function vars(){const n=cur.src?cur.fr.length:cur.imgs?.length||1,el=$('vars');e
 const reset=()=>{s={x:0,y:0,z:1,r:0};$('zoom').value=1;draw()},zoom=z=>{z=Math.max(1,Math.min(4,z));s.x*=z/s.z;s.y*=z/s.z;s.z=z;$('zoom').value=z;draw()};
 function page(){const o=pages.owner(cur);$('tb').innerHTML=o?`<small>${t('by')}</small> <a href="#creator-${o.id}">${esc(o.name??t(o.id))}</a>`:'';$('tr').setAttribute('href','#report-'+cur.id);$('tt').textContent=title(cur);$('td').textContent=desc(cur);LIVE?.brand(document.querySelector('[data-v=frame]'),cur.brand,cur.oid);draw();vars();cards($('more'),F.filter(f=>f!=cur).sort((a,b)=>(b.c==cur.c)-(a.c==cur.c)).slice(0,4))}
 const load=async(file,max)=>{const b=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c};
-$('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{img=await load(f,2400);reset();$('out').textContent='';say('drag')}catch{say('badimg')}};
+$('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{img=await load(f,2400);reset();LIVE?.count(cur,'pick');$('out').textContent='';say('drag')}catch{say('badimg')}};
 const P=new Map;let gap=0;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);gap=0};
 cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const k=1080/cv.clientWidth/P.size;s.x+=(e.clientX-o[0])*k;s.y+=(e.clientY-o[1])*k;P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size==2){const[a,b]=[...P.values()],g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(s.z*g/gap);gap=g}draw()};
@@ -39,7 +39,7 @@ $('zoom').oninput=e=>zoom(+e.target.value);$('rot').onclick=()=>{s.r=(s.r+1)%4;[
 let dl=null;const inFrame=!!window.claude?.use;if(inFrame)window.claude.use('downloads').then(d=>dl=d,()=>{});
 // 'saved' = হোস্ট অ্যাপ রেখেছে, 'saving' = ব্রাউজার নামাচ্ছে, null = হলো না
 const saveFile=async(b,n)=>{try{if(dl){await dl.save({filename:n,data:b});return'saved'}if(!inFrame){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();return'saving'}}catch{}return null};
-$('save').onclick=async()=>{if(cur.src)try{await cur.need('big',vi);draw()}catch{return say('eNet')}LIVE?.count(cur,'save');const b=await new Promise(r=>cv.toBlob(r,'image/png')),r=await saveFile(b,'ek-frame-photo.png');if(r)return say(r);
+$('save').onclick=async()=>{if(cur.src)try{await cur.need('big',vi);draw()}catch{return say('eNet')}if(img)LIVE?.count(cur,'save',cur.fr?.[vi]);const b=await new Promise(r=>cv.toBlob(r,'image/png')),r=await saveFile(b,'ek-frame-photo.png');if(r)return say(r);
  const i=new Image;i.alt=t('done');i.src=URL.createObjectURL(b);$('out').replaceChildren(i);say('hold')};
 const pages=PAGES.init({go,$,all,t,num,esc,thumb,cards,put,title,saveFile,getLang:()=>lang});
 // ক্যাম্পেইন তৈরি

@@ -62,7 +62,80 @@ p|We look at the request and compare the two works. If it holds up, the campaign
 h|If your campaign was removed by mistake|ভুল করে আপনার ক্যাম্পেইন সরানো হলে
 p|Reply through the contact page and explain why you have the right to use the work. We will look at it again.|যোগাযোগের পেজ থেকে লিখুন, কেন এই কাজ ব্যবহারের অধিকার আপনার আছে। আমরা আবার দেখব।`};
 for(const k in DOCS)DOCS[k]=DOCS[k].split('\n').map((l,i)=>{const[tag,en,bn]=l.split('|');LANGS.en.text[k+i]=en;LANGS.bn.text[k+i]=bn;return[tag,k+i]});
-addText(`frames|Frames|ফ্রেম
+addText(`rg7|7 days|৭ দিন
+rg30|30 days|৩০ দিন
+rg91|3 months|৩ মাস
+rg364|1 year|১ বছর
+rgP|Period|সময়
+allC|All campaigns|সব ক্যাম্পেইন
+total|in total|মোট
+conv|Visitors who made a photo|ভিজিট থেকে ছবি তৈরি
+vsPrev|against the period before|আগের সমান সময়ের তুলনায়
+fuT|How far people get|মানুষ কতদূর এগোয়
+fuPick|Chose their photo|নিজের ছবি বেছেছেন
+fuMade|Saved the finished photo|তৈরি ছবি সেভ করেছেন
+fuShare|Shared the campaign link|ক্যাম্পেইনের লিংক শেয়ার করেছেন
+srT|Where people come from|মানুষ কোথা থেকে আসেন
+sc_facebook|Facebook|Facebook
+sc_messenger|Messenger|Messenger
+sc_whatsapp|WhatsApp|WhatsApp
+sc_instagram|Instagram|Instagram
+sc_search|Search engines|সার্চ ইঞ্জিন
+sc_site|Inside Ek Frame|এক ফ্রেমের ভেতর থেকে
+sc_direct|Direct link or unknown|সরাসরি লিংক বা অজানা
+sc_other|Other websites|অন্য ওয়েবসাইট
+dvT|What they use|কোন যন্ত্রে
+dv_phone|Phone|ফোন
+dv_tablet|Tablet|ট্যাবলেট
+dv_computer|Computer|কম্পিউটার
+frT|Photos by frame|কোন ফ্রেমে কত ছবি
+frN|Frame|ফ্রেম
+frX|Removed frame|বাদ দেওয়া ফ্রেম
+topT|Top campaigns|সেরা ক্যাম্পেইন
+hrT|Busiest time of day|দিনের কোন সময়ে বেশি আসেন
+hrS|visits by hour, Bangladesh time|ঘণ্টা ধরে ভিজিট, বাংলাদেশ সময়
+stNo|Nothing recorded yet.|এখনো কিছু জমা হয়নি।
+stSrc|Some apps hide where a visit came from, so those count as direct.|কিছু অ্যাপ ভিজিটের উৎস লুকিয়ে রাখে, সেগুলো সরাসরি হিসেবে ধরা হয়।
+csv|Download CSV|CSV ডাউনলোড
+lbT|See more with the Organiser plan|আয়োজক প্ল্যানে আরও জানুন
+lb1|Which app or site people came from|কোন অ্যাপ বা সাইট থেকে মানুষ এসেছেন
+lb2|Which frame made the most photos|কোন ফ্রেমে সবচেয়ে বেশি ছবি হয়েছে
+lb3|How many visitors chose, saved and shared|কতজন ছবি বেছেছেন, সেভ ও শেয়ার করেছেন
+lb4|The busiest hours, and results for a full year|কোন সময়ে ভিড় বেশি, আর পুরো এক বছরের হিসাব
+plSee|See the plan|প্ল্যানটি দেখুন
+fcT|What each plan includes|কোন প্ল্যানে কী আছে
+fcF|Feature|সুবিধা
+feFr|Frames per campaign|প্রতি ক্যাম্পেইনে ফ্রেম
+feRes|Results history|ফলাফলের ইতিহাস
+feDet|Sources, devices, busiest hours and results by frame|উৎস, যন্ত্র, ব্যস্ত সময় ও ফ্রেম ধরে ফলাফল
+feCsv|Download results as CSV|ফলাফল CSV ডাউনলোড
+feVis|Private and link-only campaigns|প্রাইভেট ও শুধু-লিংক ক্যাম্পেইন
+feMark|Photos without the Ek Frame mark|ছবিতে এক ফ্রেমের চিহ্ন ছাড়া
+feBrand|Your logo and colour|নিজের লোগো ও রং
+feTeam|Team members|দলের সদস্য
+feHelp|Frame design help|ফ্রেম ডিজাইনে সহায়তা
+yes|Included|আছে
+nope|Not included|নেই
+plHave|You have|আপনি পাচ্ছেন
+plGet|With the next plan you also get|পরের প্ল্যানে আরও পাবেন
+plSoon|Your plan ends on|আপনার প্ল্যানের মেয়াদ শেষ হবে
+plEnded|Your paid plan has ended. Campaigns, links and past results are safe. It ended on|আপনার পেইড প্ল্যানের মেয়াদ শেষ। ক্যাম্পেইন, লিংক ও আগের ফলাফল ঠিক আছে। শেষ হয়েছে
+plHist|Your requests|আপনার অনুরোধগুলো
+seDev|Where you are logged in|কোথায় কোথায় লগ ইন আছেন
+seDevX|Log out other devices|অন্য সব যন্ত্র থেকে লগ আউট
+seThis|This device|এই যন্ত্র
+seLast|Last used|শেষ ব্যবহার
+seExp|Your data|আপনার তথ্য
+seExpP|Your profile, campaigns, results and plan requests in one file.|প্রোফাইল, ক্যাম্পেইন, ফলাফল ও প্ল্যানের অনুরোধ, সব এক ফাইলে।
+seExpG|Download my data|আমার তথ্য ডাউনলোড
+aUsers|Accounts|অ্যাকাউন্ট
+aFresh|new in 30 days|গত ৩০ দিনে নতুন
+aLive|Live campaigns|চালু ক্যাম্পেইন
+aPay|On a paid plan|পেইড প্ল্যানে
+aInc|Received this month|এ মাসে পাওয়া
+aTodo|Waiting for you|আপনার অপেক্ষায়
+aFind|Search names, emails and campaigns|নাম, ইমেইল বা ক্যাম্পেইন খুঁজুন
+frames|Frames|ফ্রেম
 pubAs|Publish as|কার নামে প্রকাশ
 vis|Who can see it|কারা দেখতে পাবেন
 visP|Everyone|সবাই
@@ -232,7 +305,7 @@ stT|Campaign results|ক্যাম্পেইনের ফলাফল
 stWhich|Campaign|ক্যাম্পেইন
 stDay|Day|দিন
 stTable|Show as a table|টেবিলে দেখুন
-stHint|Point at a bar, or use the arrow keys, to read a day.|কোনো বারের ওপর রাখুন বা তীর চিহ্ন চাপুন, সেই দিনের সংখ্যা দেখাবে।
+stHint|Point at a bar, or use the arrow keys, to read its number.|কোনো বারের ওপর রাখুন বা তীর চিহ্ন চাপুন, সংখ্যা দেখা যাবে।
 stNone|No visits yet. Results appear after you share the link.|এখনো কেউ আসেনি। লিংক শেয়ার করলে এখানে ফলাফল দেখা যাবে।
 seT|Settings|সেটিংস
 sePro|Public profile|পাবলিক প্রোফাইল

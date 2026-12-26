@@ -96,7 +96,7 @@ test('campaigns', async t => {
   });
   await t.test('counts add up, the owner is not counted', async () => {
     await Promise.all([1, 2, 3].map(() => v.post('/api/count/' + id, { k: 'visit' }))); await v.post('/api/count/' + id, { k: 'save' }); await a.post('/api/count/' + id, { k: 'visit' });
-    const d = (await (await a.go('/api/mine')).json()).find(x => x.id == id).days; assert.equal(d.length, 14); assert.equal(d[13].v, 3); assert.equal(d[13].s, 1);
+    const m = (await (await a.go('/api/mine')).json()).find(x => x.id == id); assert.equal(m.tv, 3); assert.equal(m.ts, 1);
   });
   await t.test('only the owner can pause or delete', async () => {
     const p = (who, o) => who.go('/api/campaigns/' + id, { method: 'PATCH', body: { paused: true }, ...o });
@@ -199,5 +199,31 @@ test('plans and private campaigns', async t => {
   await t.test('changing email needs both addresses', async () => {
     mails = []; assert.equal((await w.post('/api/auth/change-email', { newEmail: 'new@example.com', callbackURL: '/settings' })).status, 200); assert.equal(mails[0].to, w.email); const go = async () => w.go(mails.at(-1).text.match(/https?:\S+verify-email\S+/)[0].replace(BASE, ''));
     await go(); assert.equal((await me(w)).email, w.email); assert.equal(mails.at(-1).to, 'new@example.com'); await go(); assert.equal((await me(w)).email, 'new@example.com');
+  });
+});
+
+test('results', async t => {
+  const a = await new Person().join('Hasan'), v = new Person(), other = await new Person().join('Other'), boss = await new Person().join('Chief2');
+  await pool.query(`update "user" set role = 'admin' where id = $1`, [boss.id]);
+  const { id, fr } = await (await a.publish({ title: 'Measured' })).json(), get = async (p, s) => (await p.go('/api/stats' + s)).json(), count = b => v.post('/api/count/' + id, b);
+  await count({ k: 'visit', src: 'facebook', dev: 'phone' }); await count({ k: 'visit', src: '<x>', dev: 'phone' }); await count({ k: 'pick' }); await count({ k: 'save', frame: fr[0], first: true }); await count({ k: 'save', frame: 999999 }); await count({ k: 'share' });
+  assert.equal((await count({ k: 'drop' })).status, 400); await a.post('/api/count/' + id, { k: 'pick' });
+  await pool.query(`insert into daily values ($1, (now() at time zone 'Asia/Dhaka')::date - 8, 10, 5)`, [id]);
+  await t.test('free plan sees seven days and no detail, even if it asks', async () => {
+    const s = await get(a, '?days=364&id=' + id); assert.equal(s.days.length, 7); assert.equal(s.detail, null); assert.deepEqual(s.days[6], { ...s.days[6], v: 2, s: 2 }); assert.deepEqual(s.prev, { v: 10, s: 5 }); assert.deepEqual(s.total, { v: 12, s: 7 }); assert.equal(s.made, 1);
+  });
+  await t.test('paid plan sees a year with detail', async () => {
+    assert.equal((await boss.post('/api/admin', { act: 'month', id: a.id })).status, 200);
+    const s = await get(a, '?days=364&id=' + id), d = s.detail; assert.equal(s.days.length, 364); assert.equal(s.days.reduce((n, x) => n + x.v, 0), 12);
+    assert.deepEqual([d.src, d.dev, d.pick, d.share, d.frame], [{ facebook: 1, other: 1 }, { phone: 2 }, 1, 1, { [fr[0]]: 1 }]); assert.equal(Object.values(d.hour)[0], 2);
+    const all = await get(a, '?days=30'); assert.equal(all.detail.top[0].title, 'Measured'); assert.equal(all.total.v, 12); assert.equal((await get(a, '?days=5000')).n, 30);
+  });
+  await t.test('nobody else can read it', async () => { assert.equal((await other.go('/api/stats?id=' + id)).status, 404); assert.equal((await v.go('/api/stats')).status, 401); assert.equal((await get(other, '')).total.v, 0); });
+  await t.test('own data export holds no secrets', async () => { const x = await (await a.go('/api/export')).text(); assert.ok(x.includes('Measured') && !/password|token/i.test(x)); assert.ok(!(await (await other.go('/api/export')).text()).includes('Measured')); assert.equal((await v.go('/api/export')).status, 401); });
+  await t.test('admin totals and search', async () => { const x = await (await boss.go('/api/admin?q=' + a.email)).json(); assert.equal(x.users.length, 1); assert.equal(x.campaigns.length, 1); assert.ok(x.sum.users >= 4 && x.sum.income >= 2990); assert.equal(x.days.length, 30); });
+  await t.test('plan reminders go out once', async () => {
+    const mine = () => mails.filter(m => m.to == a.email).length, to = d => pool.query(`update "user" set "planUntil" = now() + $2::interval where id = $1`, [a.id, d]);
+    mails = []; await to('2 days'); await app.remind(); await app.remind(); assert.equal(mine(), 1); await to('-1 hour'); await app.remind(); await app.remind(); assert.equal(mine(), 2);
+    const u = await (await a.go('/api/me')).json(); assert.equal(u.plan, 'starter'); assert.ok(u.ended); assert.equal((await get(a, '?id=' + id)).detail, null);
   });
 });
