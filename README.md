@@ -25,4 +25,4 @@ This is a working front-end prototype in plain HTML, CSS and JavaScript, with no
 | `lang.js` | All interface text; add a language here |
 | `frames.js` | Frame artwork and sample portraits |
 | `app.js` | Navigation, search, photo tool |
-| `tests/site.js` | Browser checks (needs Playwright): `node tests/site.js` |
+| `tests/site.js`, `tests/nav.js` | Browser checks (need Playwright): `node tests/site.js` |

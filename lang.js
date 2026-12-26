@@ -160,4 +160,20 @@ foot|Photo frames for the days and causes people share.|যেসব দিন �
 proto|Working prototype|পরীক্ষামূলক নমুনা
 use|Use|ব্যবহার
 org|For organisers|আয়োজকদের জন্য
-acc|Account|অ্যাকাউন্ট`.split('\n').forEach(l=>{const[k,en,bn]=l.split('|');LANGS.en.text[k]=en;LANGS.bn.text[k]=bn});
+acc|Account|অ্যাকাউন্ট
+navD|Main navigation|মূল মেনু
+topics|Browse by topic|বিষয় ধরে দেখুন
+nationalN|Victory Day, Ekushey, Independence Day|বিজয়, একুশে, স্বাধীনতা দিবস
+festivalN|Eid, Noboborsho and more|ঈদ, নববর্ষ ও আরও
+socialN|Blood drives, tree planting|রক্তদান, গাছ লাগানো
+campusN|Reunions and freshers’ days|পুনর্মিলনী ও নবীনবরণ
+soonM|Coming up|সামনে আসছে
+tryM|Frame to try|ব্যবহার করে দেখুন
+createN|Upload a frame and preview it|ফ্রেম দিয়ে প্রিভিউ দেখুন
+howN|Four steps from frame to crowd|ফ্রেম থেকে মানুষের কাছে, চার ধাপে
+pricingN|Free to start, paid when you grow|শুরু ফ্রি, প্রয়োজনে পেইড
+faqN|Photos, accounts and file rules|ছবি, অ্যাকাউন্ট ও ফাইলের নিয়ম
+search|Search|সার্চ
+pages|Pages|পেজ
+frames|Frames|ফ্রেম
+keys|Use the arrow keys to move and Enter to open|তীর চিহ্নে সরুন, Enter চেপে খুলুন`.split('\n').forEach(l=>{const[k,en,bn]=l.split('|');LANGS.en.text[k]=en;LANGS.bn.text[k]=bn});
