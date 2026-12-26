@@ -52,7 +52,6 @@ a2|No. You will only need one to publish your own campaign.|না। শুধ�
 q3|What should my frame file look like?|ফ্রেমের ফাইল কেমন হবে?
 a3|A square PNG, ideally 1080×1080, under 5 MB, with a transparent area for the photo.|বর্গাকার PNG, ১০৮০×১০৮০ হলে ভালো, ৫ MB-এর কম, ছবির জায়গা স্বচ্ছ।
 q4|Can I report a campaign?|ক্যাম্পেইন নিয়ে অভিযোগ করা যাবে?
-a4|Yes. Every campaign page will have a report button, and our team will review reports.|হ্যাঁ। প্রতিটি ক্যাম্পেইন পেজে অভিযোগের বোতাম থাকবে, আর আমাদের দল তা দেখবে।
 ctaT|Have a day coming up?|সামনে কোনো আয়োজন আছে?
 ctaP|Put your frame in and see how it looks on a real photo.|নিজের ফ্রেম দিন, ছবিতে কেমন লাগে দেখে নিন।
 exT|Explore campaigns|ক্যাম্পেইন এক্সপ্লোর
