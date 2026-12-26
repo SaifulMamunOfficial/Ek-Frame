@@ -62,7 +62,50 @@ p|We look at the request and compare the two works. If it holds up, the campaign
 h|If your campaign was removed by mistake|ভুল করে আপনার ক্যাম্পেইন সরানো হলে
 p|Reply through the contact page and explain why you have the right to use the work. We will look at it again.|যোগাযোগের পেজ থেকে লিখুন, কেন এই কাজ ব্যবহারের অধিকার আপনার আছে। আমরা আবার দেখব।`};
 for(const k in DOCS)DOCS[k]=DOCS[k].split('\n').map((l,i)=>{const[tag,en,bn]=l.split('|');LANGS.en.text[k+i]=en;LANGS.bn.text[k+i]=bn;return[tag,k+i]});
-addText(`logout|Log out|লগ আউট
+addText(`frames|Frames|ফ্রেম
+pubAs|Publish as|কার নামে প্রকাশ
+vis|Who can see it|কারা দেখতে পাবেন
+visP|Everyone|সবাই
+visL|Only people with the link|শুধু যাঁদের কাছে লিংক আছে
+visC|Only people with the link and a code|লিংকের সঙ্গে কোড লাগবে
+code|Code|কোড
+many|A campaign can have up to 8 frames.|একটি ক্যাম্পেইনে ৮টি পর্যন্ত ফ্রেম দেওয়া যায়।
+first|Make first|সবার আগে আনুন
+remove|Remove|বাদ দিন
+edit|Edit|এডিট
+edT|Edit campaign|ক্যাম্পেইন এডিট করুন
+lockT|This campaign is private|ক্যাম্পেইনটি প্রাইভেট
+lockP|Enter the code the organiser gave you.|আয়োজক যে কোড দিয়েছেন সেটি লিখুন।
+lockGo|Open|খুলুন
+plan|Plan|প্ল্যান
+plT|Your plan|আপনার প্ল্যান
+plNow|You are on|এখন আছেন
+plUntil|Active until|মেয়াদ
+plBuy|Get the Organiser plan|আয়োজক প্ল্যান নিন
+plMore|Extend the Organiser plan|আয়োজক প্ল্যানের মেয়াদ বাড়ান
+plHow|Pay first, then send the transaction number. Our team checks the payment and turns the plan on.|আগে টাকা পাঠান, তারপর লেনদেন নম্বর দিন। আমাদের দল টাকা মিলিয়ে প্ল্যান চালু করবে।
+plNoPay|Payment details are not set up yet. You can send a request, and we will contact you.|টাকা পাঠানোর তথ্য এখনো দেওয়া হয়নি। অনুরোধ পাঠিয়ে রাখুন, আমরা যোগাযোগ করব।
+plRef|Transaction number|লেনদেন নম্বর
+plSend|Send request|অনুরোধ পাঠান
+plWait|Your request is waiting for our check.|আপনার অনুরোধ যাচাইয়ের অপেক্ষায় আছে।
+plStop|Cancel request|অনুরোধ বাতিল করুন
+brT|Logo and colour|লোগো ও রং
+brP|Shown on your campaign pages and profile.|আপনার ক্যাম্পেইন ও প্রোফাইল পেজে দেখা যাবে।
+brC|Colour|রং
+brL|Choose logo|লোগো দিন
+brX|Remove the logo|লোগো সরান
+tmT|Team|দল
+tmP|Team members can create, edit and delete your campaigns.|দলের সদস্যরা আপনার ক্যাম্পেইন তৈরি, এডিট ও মুছতে পারবেন।
+tmAdd|Invite|আমন্ত্রণ জানান
+tmWait|Invited|আমন্ত্রণ গেছে
+tmIn|Member|সদস্য
+tmOf|Teams you are in|আপনি যেসব দলে আছেন
+tmInv|You are invited to this team|এই দলে আপনাকে আমন্ত্রণ জানানো হয়েছে
+tmYes|Join|যোগ দিন
+tmNo|Decline|না করে দিন
+tmLeave|Leave|দল ছাড়ুন
+moreC|Show more|আরও দেখুন
+logout|Log out|লগ আউট
 about|About us|আমাদের সম্পর্কে
 contact|Contact|যোগাযোগ
 help|Help centre|সহায়তা কেন্দ্র

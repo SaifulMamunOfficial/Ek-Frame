@@ -2,25 +2,35 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { readFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
-import { readFrame, preview } from './frame.js';
+import { getCookie, setCookie } from 'hono/cookie';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFrame, readLogo, preview } from './frame.js';
 
 const PUB = new URL('../public/', import.meta.url);
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 const FILES = ['style.css', 'lang.js', 'live.js', 'pages-text.js', 'frames.js', 'pages.js', 'app.js'];
-const PAGES = ['explore', 'create', 'pricing', 'how', 'faq', 'login', 'signup', 'about', 'contact', 'help', 'creators', 'privacy', 'terms', 'rules', 'copyright', 'report', 'guide', 'forgot', 'newpass', 'dashboard', 'stats', 'settings', 'admin'];
+const PAGES = ['explore', 'create', 'pricing', 'how', 'faq', 'login', 'signup', 'about', 'contact', 'help', 'creators', 'privacy', 'terms', 'rules', 'copyright', 'report', 'guide', 'forgot', 'newpass', 'dashboard', 'stats', 'settings', 'admin', 'plan'];
 const BUILTIN = ['bijoy', 'boishakh', 'rokto', 'milon', 'ekushey', 'eid', 'gach', 'nobin'];
 const CATS = ['national', 'festival', 'social', 'campus'], REASONS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'], TOPICS = ['coT1', 'coT2', 'coT3', 'coT4'];
 const TODAY = `(now() at time zone 'Asia/Dhaka')::date`;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const text = (v, max) => { const s = typeof v == 'string' ? v.replace(/\u0000/g, '').trim() : ''; return s.length <= max ? s : null; };
 const isMail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-// খোলা ক্যাম্পেইন: চালু, লুকানো নয়, আর আয়োজক স্থগিত নন
-const OPEN = 'not c.paused and not c.hidden and not u.suspended';
-const COLS = 'c.id, c.title, c.description as desc, c.category as c, c.owner_id as oid, u.name as oname';
+// টাকায়, খসড়া দাম: pricing পেজের সঙ্গে মিলিয়ে রাখতে হবে
+export const PRICES = { m: 299, y: 2990 };
+const MAX_FRAMES = { starter: 1, organiser: 8, institution: 8 }, MILESTONES = [100, 500, 1000, 5000, 10000, 50000, 100000];
+// মেয়াদ শেষ হলে নিজে থেকেই ফ্রি প্ল্যান
+const PLAN = `case when u.plan <> 'starter' and (u."planUntil" is null or u."planUntil" > now()) then u.plan else 'starter' end`;
+// OPEN: চালু, লুকানো নয়, আয়োজক স্থগিত নন। LISTED: তালিকায়ও দেখা যায়।
+const OPEN = 'not c.paused and not c.hidden and not u.suspended', LISTED = `${OPEN} and c.visibility = 'public'`;
+const COLS = `c.id, c.title, c.description as desc, c.category as c, c.owner_id as oid, u.name as oname, ${PLAN} = 'starter' as mark,
+  array(select f.id from frame f where f.campaign_id = c.id order by f.pos, f.id) as fr,
+  case when ${PLAN} = 'institution' then (select json_build_object('colour', b.colour, 'logo', b.logo is not null) from brand b where b.user_id = u.id) end as brand`;
 const FROM = 'from campaign c join "user" u on u.id = c.owner_id';
+// আয়োজক নিজে, অথবা প্রতিষ্ঠান প্ল্যানে তাঁর দলের সদস্য
+const MANAGES = p => `(c.owner_id = ${p} or (${PLAN} = 'institution' and exists (select 1 from team t where t.owner_id = c.owner_id and t.member_id = ${p})))`;
 
-export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits = true }) {
+export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNote = '', ipOf, limits = true }) {
   const app = new Hono(), q = async (sql, a) => (await pool.query(sql, a)).rows;
   const shell = await readFile(new URL('index.html', PUB), 'utf8');
   const files = Object.fromEntries(await Promise.all(FILES.map(async f => [f, await readFile(new URL(f, PUB))])));
@@ -41,8 +51,14 @@ export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits 
     contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ['https://fonts.gstatic.com'], imgSrc: ["'self'", 'blob:', 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
     strictTransportSecurity: baseURL.startsWith('https:') ? 'max-age=31536000' : false,
   }));
-  app.use('/api/campaigns', bodyLimit({ maxSize: 6 * 1024 * 1024, onError: c => no(c, 'big', 413) }));
-  app.use('/api/*', async (c, next) => c.req.path == '/api/campaigns' ? next() : bodyLimit({ maxSize: 64 * 1024, onError: c => no(c, 'big', 413) })(c, next));
+  // বড় ফাইল শুধু লগ ইন করা আয়োজকের কাছ থেকে নেওয়া হয়, আর প্ল্যান অনুযায়ী
+  const FORM = /^\/api\/(campaigns(\/[^/]+)?|brand)$/, size = (c, n) => bodyLimit({ maxSize: n, onError: c => no(c, 'big', 413) });
+  app.use('/api/*', async (c, next) => {
+    if (!FORM.test(c.req.path) || !['POST', 'PUT'].includes(c.req.method)) return size(c, 64 * 1024)(c, next);
+    const u = await me(c);
+    if (!u) return no(c, 'login', 401);
+    return size(c, c.req.path == '/api/brand' ? 2e6 : u.plan == 'starter' && !u.teams.length ? 6 * 1024 * 1024 : 44 * 1024 * 1024)(c, next);
+  });
 
   const withIp = c => { const h = new Headers(c.req.raw.headers); h.delete('x-ek-ip'); const ip = ipOf(c); if (ip) h.set('x-ek-ip', ip); return h; };
   app.on(['GET', 'POST'], '/api/auth/*', c => auth.handler(new Request(c.req.raw, { headers: withIp(c) })));
@@ -54,54 +70,107 @@ export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits 
     c.header('Cache-Control', 'no-store');
     await next();
   });
-  const me = async c => {
+  async function me(c) {
+    if (c.get('me') !== undefined) return c.get('me');
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
-    if (!s) return null;
-    const [u] = await q('select id, name, email, "emailVerified" as verified, bio, role, suspended from "user" where id = $1', [s.user.id]);
-    return u && !u.suspended ? u : null;
+    const [u] = s ? await q(`select u.id, u.name, u.email, u."emailVerified" as verified, u.bio, u.role, ${PLAN} as plan, u."planUntil" as until, u."mailMilestone" as mm, u."mailReport" as mr,
+      (select coalesce(json_agg(json_build_object('id', o.id, 'name', o.name)), '[]') from team t join "user" o on o.id = t.owner_id where t.member_id = u.id and not o.suspended and o.plan = 'institution' and (o."planUntil" is null or o."planUntil" > now())) as teams
+      from "user" u where u.id = $1 and not u.suspended`, [s.user.id]) : [];
+    c.set('me', u || null);
+    return u || null;
+  }
+  const self = async u => {
+    if (!u) return null;
+    const [[order], invites, team, [brand]] = await Promise.all([
+      q(`select cycle, amount, ref from plan_order where user_id = $1 and state = 'pending'`, [u.id]),
+      !mail || u.verified ? q('select t.id::text, o.name from team t join "user" o on o.id = t.owner_id where t.email = $1 and t.member_id is null', [u.email]) : [],
+      q('select t.id::text, t.email, t.member_id is not null as joined from team t where t.owner_id = $1 order by t.id', [u.id]),
+      q('select colour, logo is not null as logo from brand where user_id = $1', [u.id])]);
+    return { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin', plan: u.plan, until: u.plan == 'starter' ? null : u.until, max: MAX_FRAMES[u.plan], mm: u.mm, mr: u.mr, teams: u.teams, order: order || null, invites, team, brand: brand || null };
   };
   const json = async c => { try { const b = await c.req.json(); return b && typeof b == 'object' ? b : {}; } catch { return {}; } };
+  // নোটিফিকেশন: মেইল না গেলে মূল কাজ আটকায় না
+  const notify = async (id, pref, subject, body) => {
+    if (!mail) return;
+    const [u] = await q(`select email from "user" where id = $1 and "emailVerified" and ($2::text is null or case $2 when 'mm' then "mailMilestone" else "mailReport" end)`, [id, pref]);
+    if (u) mail(u.email, subject, body).catch(e => console.error('mail failed:', e.message));
+  };
 
-  app.get('/api/me', async c => { const u = await me(c); return c.json(u && { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin' }); });
+  // প্রাইভেট ক্যাম্পেইন: ঠিক কোড দিলে ওই ব্রাউজারে একটি স্বাক্ষর করা কুকি থাকে
+  const seal = (id, code) => createHmac('sha256', secret).update(`open:${id}:${code}`).digest('base64url');
+  const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length == y.length && timingSafeEqual(x, y); };
+  // একটি ক্যাম্পেইন কে কতটা দেখতে পারেন: null, 'locked', 'open' বা 'manage'
+  const look = async (c, id) => {
+    const u = await me(c), [r] = await q(`select ${COLS}, c.visibility as vis, c.code, c.paused, c.hidden, ${OPEN} as open, ${MANAGES('$2')} as mine ${FROM} where c.id = $1`, [id, u?.id ?? '']);
+    if (!r) return {};
+    const { code, open, mine, paused, hidden, vis, ...pub } = r;
+    if (mine || u?.role == 'admin') return { level: 'manage', mine, r: { ...pub, vis, paused, hidden, ...(mine && { code }) } };
+    if (!open) return {};
+    if (vis == 'private' && !same(getCookie(c, 'ek_' + id) ?? '', seal(id, code))) return { level: 'locked', code, r: { id, locked: true } };
+    return { level: 'open', r: { ...pub, vis } };
+  };
+
+  app.get('/api/me', async c => c.json(await self(await me(c))));
 
   // সবার জন্য
   app.get('/api/campaigns', async c => {
-    const s = text(c.req.query('q'), 80) || '', cat = c.req.query('c');
+    const s = text(c.req.query('q'), 80) || '', cat = c.req.query('c'), page = Math.min(500, Math.max(0, parseInt(c.req.query('page')) || 0));
     const like = '%' + s.replace(/[\\%_]/g, '\\$&') + '%';
-    return c.json(await q(`select ${COLS} ${FROM} where ${OPEN} and ($1 = '%%' or c.title ilike $1 or c.description ilike $1 or u.name ilike $1) and ($2::text is null or c.category = $2) order by c.created_at desc limit 60`, [like, CATS.includes(cat) ? cat : null]));
+    return c.json(await q(`select ${COLS} ${FROM} where ${LISTED} and ($1 = '%%' or c.title ilike $1 or c.description ilike $1 or u.name ilike $1) and ($2::text is null or c.category = $2) order by c.created_at desc, c.id limit 60 offset $3`, [like, CATS.includes(cat) ? cat : null, page * 60]));
   });
-  app.get('/api/campaigns/:id', async c => {
-    const u = await me(c), [r] = await q(`select ${COLS} ${FROM} where c.id = $1 and ((${OPEN}) or c.owner_id = $2 or $3)`, [c.req.param('id'), u?.id ?? '', u?.role == 'admin']);
-    return r ? c.json(r) : no(c, 'missing', 404);
+  app.get('/api/campaigns/:id', async c => { const { r } = await look(c, c.req.param('id')); return r ? c.json(r) : no(c, 'missing', 404); });
+  app.post('/api/open/:id', async c => {
+    const id = c.req.param('id');
+    if (limited('open' + id + c.get('ip'), 30)) return no(c, 'slow', 429);
+    const { level, code } = await look(c, id);
+    if (!level) return no(c, 'missing', 404);
+    if (level == 'locked') {
+      if (!same(text((await json(c)).code, 20) ?? '', code)) return no(c, 'code', 403);
+      setCookie(c, 'ek_' + id, seal(id, code), { httpOnly: true, sameSite: 'Lax', secure: baseURL.startsWith('https:'), path: '/', maxAge: 30 * 86400 });
+    }
+    return c.json({ ok: true });
   });
-  app.get('/api/creators', async c => c.json(await q(`select u.id, u.name, u.bio, (array_agg(c.id order by c.created_at desc))[1:3] as fs ${FROM} where ${OPEN} group by u.id order by max(c.created_at) desc limit 60`)));
+  app.get('/api/creators', async c => c.json(await q(`select u.id, u.name, u.bio, (array_agg(c.id order by c.created_at desc))[1] as fc, (select f.id from frame f where f.campaign_id = (array_agg(c.id order by c.created_at desc))[1] order by f.pos, f.id limit 1) as ff ${FROM} where ${LISTED} group by u.id order by max(c.created_at) desc limit 60`)));
   app.get('/api/creators/:id', async c => {
-    const id = c.req.param('id'), list = await q(`select ${COLS}, u.bio ${FROM} where ${OPEN} and u.id = $1 order by c.created_at desc limit 60`, [id]);
-    return list.length ? c.json({ id, name: list[0].oname, bio: list[0].bio || '', list: list.map(({ bio, ...r }) => r) }) : no(c, 'missing', 404);
+    const id = c.req.param('id'), list = await q(`select ${COLS}, u.bio ${FROM} where ${LISTED} and u.id = $1 order by c.created_at desc limit 60`, [id]);
+    return list.length ? c.json({ id, name: list[0].oname, bio: list[0].bio || '', brand: list[0].brand, list: list.map(({ bio, ...r }) => r) }) : no(c, 'missing', 404);
   });
   const image = async (c, col, type, map = x => x) => {
-    const id = c.req.param('id').replace(/\.\w+$/, '');
-    let [r] = await q(`select f.${col} as b ${FROM} join frame f on f.campaign_id = c.id where c.id = $1 and ${OPEN}`, [id]), open = !!r;
-    if (!r) { const u = await me(c); if (u) [r] = await q(`select f.${col} as b from campaign c join frame f on f.campaign_id = c.id where c.id = $1 and (c.owner_id = $2 or $3)`, [id, u.id, u.role == 'admin']); }
-    if (!r) return c.notFound();
-    return c.body(await map(r.b), 200, { 'Content-Type': type, 'Cache-Control': open ? 'public, max-age=300' : 'private, no-store' });
+    const id = c.req.param('id'), n = parseInt(c.req.param('n')), { level, r } = await look(c, id);
+    if (!level || level == 'locked' || !r.fr.includes(n)) return c.notFound();
+    const [f] = await q(`select ${col} as b from frame where id = $1`, [n]);
+    if (!f) return c.notFound();
+    return c.body(await map(f.b), 200, { 'Content-Type': type, 'Cache-Control': level == 'open' && r.vis != 'private' ? 'public, max-age=300' : 'private, no-store' });
   };
-  app.get('/f/:id{[a-z0-9-]+\\.png}', c => image(c, 'png', 'image/png'));
-  app.get('/s/:id{[a-z0-9-]+\\.webp}', c => image(c, 'small', 'image/webp'));
-  app.get('/og/:id{[a-z0-9-]+\\.jpg}', c => image(c, 'png', 'image/jpeg', preview));
+  app.get('/f/:id/:n{[0-9]+\\.png}', c => image(c, 'png', 'image/png'));
+  app.get('/s/:id/:n{[0-9]+\\.webp}', c => image(c, 'small', 'image/webp'));
+  app.get('/og/:id/:n{[0-9]+\\.jpg}', c => image(c, 'png', 'image/jpeg', preview));
+  app.get('/logo/:id', async c => {
+    const [r] = await q(`select b.logo from brand b join "user" u on u.id = b.user_id where u.id = $1 and b.logo is not null and not u.suspended and ${PLAN} = 'institution'`, [c.req.param('id')]);
+    return r ? c.body(r.logo, 200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }) : c.notFound();
+  });
 
   app.post('/api/count/:id', async c => {
     if (limited('count' + c.get('ip'), 1200)) return no(c, 'slow', 429);
-    const col = (await json(c)).k == 'save' ? 'saves' : 'visits', u = await me(c);
-    await q(`insert into daily (campaign_id, day, ${col}) select c.id, ${TODAY}, 1 ${FROM} where c.id = $1 and ${OPEN} and c.owner_id <> $2 on conflict (campaign_id, day) do update set ${col} = daily.${col} + 1`, [c.req.param('id'), u?.id ?? '']);
+    const id = c.req.param('id'), col = (await json(c)).k == 'save' ? 'saves' : 'visits', { level, r } = await look(c, id);
+    if (level != 'open') return c.json({ ok: true });
+    await q(`insert into daily (campaign_id, day, ${col}) values ($1, ${TODAY}, 1) on conflict (campaign_id, day) do update set ${col} = daily.${col} + 1`, [id]);
+    if (col == 'saves' && mail) {
+      const [{ n }] = await q('select sum(saves)::int as n from daily where campaign_id = $1', [id]), m = MILESTONES.findLast(x => n >= x);
+      if (m && (await q('update campaign set milestone = $2 where id = $1 and milestone < $2 returning id', [id, m])).length)
+        await notify(r.oid, 'mm', `Ek Frame: ${m} photos made / ${m}টি ছবি তৈরি হয়েছে`, `People have made ${m} photos with "${r.title}".\n"${r.title}" দিয়ে ${m}টি ছবি তৈরি হয়েছে।\n\n${baseURL}/stats/${id}`);
+    }
     return c.json({ ok: true });
   });
   app.post('/api/reports', async c => {
     if (limited('report' + c.get('ip'), 20)) return no(c, 'slow', 429);
-    const b = await json(c), detail = text(b.detail, 1000), email = text(b.email, 200);
-    if (!REASONS.includes(b.reason) || detail == null || email == null || (email && !isMail(email))) return no(c, 'fields');
-    const r = await q(`insert into report (campaign_id, reason, detail, email) select c.id, $2, $3, $4 ${FROM} where c.id = $1 and ${OPEN} returning id`, [text(b.campaign, 80), b.reason, detail, email]);
-    return r.length ? c.json({ ok: true }) : no(c, 'missing', 404);
+    const b = await json(c), detail = text(b.detail, 1000), email = text(b.email, 200), id = text(b.campaign, 80);
+    if (!REASONS.includes(b.reason) || detail == null || email == null || (email && !isMail(email)) || !id) return no(c, 'fields');
+    const { level, r } = await look(c, id);
+    if (level != 'open' && level != 'manage') return no(c, 'missing', 404);
+    await q('insert into report (campaign_id, reason, detail, email) values ($1, $2, $3, $4)', [id, b.reason, detail, email]);
+    await notify(r.oid, 'mr', 'Ek Frame: a campaign was reported / ক্যাম্পেইন নিয়ে অভিযোগ এসেছে', `Someone reported "${r.title}". Our team will look at it. You do not need to do anything now.\n"${r.title}" নিয়ে একটি অভিযোগ এসেছে। আমাদের দল দেখবে। এখন আপনার কিছু করতে হবে না।`);
+    return c.json({ ok: true });
   });
   app.post('/api/messages', async c => {
     if (limited('message' + c.get('ip'), 10)) return no(c, 'slow', 429);
@@ -112,60 +181,139 @@ export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits 
   });
 
   // আয়োজকের জন্য
+  // ফরম পড়া ও যাচাই; owner = যাঁর নামে ক্যাম্পেইন, তাঁর প্ল্যানই খাটে
+  const readForm = async (c, plan, had) => {
+    let b; try { b = await c.req.parseBody({ all: true }); } catch { return { error: 'fields' }; }
+    const one = k => Array.isArray(b[k]) ? b[k][0] : b[k], title = text(one('title'), 50), desc = text(one('desc'), 160), cat = one('cat'), vis = one('vis') || 'public';
+    const code = vis == 'private' ? text(one('code'), 20) : null;
+    if (!title || desc == null || !CATS.includes(cat) || !['public', 'link', 'private'].includes(vis)) return { error: 'fields' };
+    if (vis == 'private' && (!code || code.length < 4)) return { error: 'shortcode' };
+    if (vis != 'public' && plan == 'starter' && vis != had?.vis) return { error: 'plan', status: 403 };
+    let order = []; // ফ্রেমের ক্রম: আগের ফ্রেমের আইডি, আর null মানে পরের নতুন ফাইল
+    if (had) try { order = JSON.parse(one('keep') || '[]').filter((x, i, a) => x === null || (had.fr.includes(x) && a.indexOf(x) == i)); } catch { return { error: 'fields' }; }
+    const keep = order.filter(x => x !== null);
+    const files = [b.frame ?? []].flat();
+    if (!keep.length && !files.length) return { error: 'need' };
+    if (files.some(f => !(f instanceof File))) return { error: 'fields' };
+    if (files.length && keep.length + files.length > MAX_FRAMES[plan]) return { error: plan == 'starter' ? 'plan' : 'many', status: 403 };
+    if (files.some(f => f.size > 5 * 1024 * 1024)) return { error: 'big', status: 413 };
+    const frames = [];
+    for (const f of files) { const x = await readFrame(Buffer.from(await f.arrayBuffer())); if (x.error) return { error: x.error }; frames.push(x); }
+    const slots = order.flatMap((x, i) => x === null ? [i] : []).slice(0, frames.length);
+    while (slots.length < frames.length) slots.push(order.length + slots.length);
+    return { title, desc, cat, vis, code, keep, at: keep.map(x => order.indexOf(x)), frames, slots };
+  };
+  const tx = async fn => { const db = await pool.connect(); try { await db.query('begin'); const r = await fn(db); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } finally { db.release(); } };
+  const addFrames = async (db, id, { frames, slots }) => { for (const [i, f] of frames.entries()) await db.query('insert into frame (campaign_id, png, small, pos) values ($1, $2, $3, $4)', [id, f.png, f.small, slots[i]]); };
   app.post('/api/campaigns', async c => {
-    const u = await me(c);
-    if (!u) return no(c, 'login', 401);
+    const u = await me(c), as = c.req.query('as'), own = !as || as == u.id;
     if (mail && !u.verified) return no(c, 'verify', 403);
+    if (!own && !u.teams.some(t => t.id == as)) return no(c, 'missing', 404);
     if (limited('publish' + u.id, 20)) return no(c, 'slow', 429);
-    let b; try { b = await c.req.parseBody(); } catch { return no(c, 'fields'); }
-    const title = text(b.title, 50), desc = text(b.desc, 160);
-    if (!title || desc == null || !CATS.includes(b.cat)) return no(c, 'fields');
-    if (!(b.frame instanceof File)) return no(c, 'need');
-    if (b.frame.size > 5 * 1024 * 1024) return no(c, 'big', 413);
-    const f = await readFrame(Buffer.from(await b.frame.arrayBuffer()));
-    if (f.error) return no(c, f.error);
-    const hint = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
+    const b = await readForm(c, own ? u.plan : 'institution');
+    if (b.error) return no(c, b.error, b.status);
+    const hint = b.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '');
     const id = (hint ? hint + '-' : '') + [...randomBytes(7)].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
-    const db = await pool.connect();
-    try {
-      await db.query('begin');
-      await db.query('insert into campaign (id, owner_id, title, description, category) values ($1, $2, $3, $4, $5)', [id, u.id, title, desc, b.cat]);
-      await db.query('insert into frame (campaign_id, png, small) values ($1, $2, $3)', [id, f.png, f.small]);
-      await db.query('commit');
-    } catch (e) { await db.query('rollback'); throw e; } finally { db.release(); }
-    return c.json({ id, title, desc, c: b.cat, oid: u.id, oname: u.name }, 201);
+    await tx(async db => {
+      await db.query('insert into campaign (id, owner_id, title, description, category, visibility, code) values ($1, $2, $3, $4, $5, $6, $7)', [id, own ? u.id : as, b.title, b.desc, b.cat, b.vis, b.code]);
+      await addFrames(db, id, b);
+    });
+    return c.json((await look(c, id)).r, 201);
+  });
+  app.put('/api/campaigns/:id', async c => {
+    const id = c.req.param('id'), { mine, r } = await look(c, id);
+    if (!mine) return no(c, 'missing', 404);
+    if (limited('publish' + (await me(c)).id, 60)) return no(c, 'slow', 429);
+    const [{ plan }] = await q(`select ${PLAN} as plan from "user" u where u.id = $1`, [r.oid]), b = await readForm(c, plan, r);
+    if (b.error) return no(c, b.error, b.status);
+    await tx(async db => {
+      await db.query('update campaign set title = $2, description = $3, category = $4, visibility = $5, code = $6 where id = $1', [id, b.title, b.desc, b.cat, b.vis, b.code]);
+      await db.query('delete from frame where campaign_id = $1 and not (id = any($2))', [id, b.keep]);
+      await db.query('update frame set pos = ($3::int[])[array_position($2::int[], id)] where campaign_id = $1', [id, b.keep, b.at]);
+      await addFrames(db, id, b);
+    });
+    return c.json((await look(c, id)).r);
   });
   app.get('/api/mine', async c => {
     const u = await me(c);
     if (!u) return no(c, 'login', 401);
-    const list = await q(`select ${COLS}, c.paused, c.hidden ${FROM} where u.id = $1 order by c.created_at desc`, [u.id]);
+    const list = await q(`select ${COLS}, c.paused, c.hidden, c.visibility as vis, c.code ${FROM} where ${MANAGES('$1')} order by c.created_at desc`, [u.id]);
     const days = await q(`select g.d::date::text as day, d.campaign_id as id, d.visits as v, d.saves as s from generate_series(${TODAY} - 13, ${TODAY}, interval '1 day') g(d) left join daily d on d.day = g.d::date and d.campaign_id = any($1) order by g.d`, [list.map(r => r.id)]);
-    const dates = [...new Set(days.map(d => d.day))];
-    return c.json(list.map(r => ({ ...r, days: dates.map(day => { const x = days.find(d => d.day == day && d.id == r.id); return { day, v: x?.v ?? 0, s: x?.s ?? 0 }; }) })));
+    const dates = [...new Set(days.map(d => d.day))], at = new Map(days.map(d => [d.id + d.day, d]));
+    return c.json(list.map(r => ({ ...r, days: dates.map(day => { const x = at.get(r.id + day); return { day, v: x?.v ?? 0, s: x?.s ?? 0 }; }) })));
   });
   app.patch('/api/campaigns/:id', async c => {
-    const u = await me(c), b = await json(c);
+    const u = await me(c), b = await json(c), id = c.req.param('id');
     if (!u) return no(c, 'login', 401);
     if (typeof b.paused != 'boolean') return no(c, 'fields');
-    const r = await q('update campaign set paused = $3 where id = $1 and owner_id = $2 returning id', [c.req.param('id'), u.id, b.paused]);
-    return r.length ? c.json({ ok: true }) : no(c, 'missing', 404);
+    if (!(await look(c, id)).mine) return no(c, 'missing', 404);
+    await q('update campaign set paused = $2 where id = $1', [id, b.paused]);
+    return c.json({ ok: true });
   });
   app.delete('/api/campaigns/:id', async c => {
+    const id = c.req.param('id');
+    if (!await me(c)) return no(c, 'login', 401);
+    if (!(await look(c, id)).mine) return no(c, 'missing', 404);
+    await q('delete from campaign where id = $1', [id]);
+    return c.json({ ok: true });
+  });
+
+  // প্ল্যান, ব্র্যান্ড, দল, পছন্দ
+  for (const p of ['/api/orders', '/api/prefs', '/api/brand', '/api/team']) app.use(p, async (c, next) => await me(c) ? next() : no(c, 'login', 401));
+  app.post('/api/orders', async c => {
+    const u = await me(c), b = await json(c), ref = text(b.ref, 60);
+    if (!Object.hasOwn(PRICES, b.cycle ?? '') || ref == null) return no(c, 'fields');
+    if (mail && !u.verified) return no(c, 'verify', 403);
+    if (limited('order' + u.id, 20)) return no(c, 'slow', 429);
+    await q(`insert into plan_order (user_id, cycle, amount, ref) values ($1, $2, $3, $4) on conflict (user_id) where state = 'pending' do update set cycle = excluded.cycle, amount = excluded.amount, ref = excluded.ref`, [u.id, b.cycle, PRICES[b.cycle], ref]);
+    return c.json({ ok: true });
+  });
+  app.delete('/api/orders', async c => { await q(`update plan_order set state = 'cancelled' where user_id = $1 and state = 'pending'`, [(await me(c)).id]); return c.json({ ok: true }); });
+  app.post('/api/prefs', async c => {
+    const b = await json(c);
+    if (typeof b.mm != 'boolean' || typeof b.mr != 'boolean') return no(c, 'fields');
+    await q('update "user" set "mailMilestone" = $2, "mailReport" = $3 where id = $1', [(await me(c)).id, b.mm, b.mr]);
+    return c.json({ ok: true });
+  });
+  app.post('/api/brand', async c => {
     const u = await me(c);
-    if (!u) return no(c, 'login', 401);
-    const r = await q('delete from campaign where id = $1 and owner_id = $2 returning id', [c.req.param('id'), u.id]);
+    if (u.plan != 'institution') return no(c, 'plan', 403);
+    let b; try { b = await c.req.parseBody(); } catch { return no(c, 'fields'); }
+    const colour = String(b.colour || '').toLowerCase(), file = b.logo instanceof File && b.logo.size ? b.logo : null;
+    if (!/^#[0-9a-f]{6}$/.test(colour)) return no(c, 'fields');
+    const logo = file && await readLogo(Buffer.from(await file.arrayBuffer()));
+    if (file && !logo) return no(c, 'badlogo');
+    await q('insert into brand (user_id, colour, logo) values ($1, $2, $3) on conflict (user_id) do update set colour = excluded.colour, logo = case when $4 then null else coalesce(excluded.logo, brand.logo) end', [u.id, colour, logo, b.drop == '1']);
+    return c.json({ ok: true });
+  });
+  app.post('/api/team', async c => {
+    const u = await me(c), b = await json(c), id = /^\d{1,18}$/.test(b.id) ? b.id : null;
+    if (b.act == 'add') {
+      const email = text(b.email, 200)?.toLowerCase();
+      if (u.plan != 'institution') return no(c, 'plan', 403);
+      if (!email || !isMail(email) || email == u.email) return no(c, 'fields');
+      if ((await q('select count(*)::int as n from team where owner_id = $1', [u.id]))[0].n >= 10) return no(c, 'teamfull');
+      const r = await q('insert into team (owner_id, email) values ($1, $2) on conflict do nothing returning id', [u.id, email]);
+      if (r.length && mail && !limited('invite' + u.id, 20)) mail(email, 'Ek Frame: you are invited to a team / দলে আমন্ত্রণ', `${u.name} invited you to manage their campaigns on Ek Frame. Log in or sign up with this email, then open Settings.\n${u.name} তাঁদের ক্যাম্পেইন পরিচালনায় আপনাকে আমন্ত্রণ জানিয়েছেন। এই ইমেইলে লগ ইন বা সাইন আপ করে সেটিংস খুলুন।\n\n${baseURL}/settings`).catch(e => console.error('mail failed:', e.message));
+      return c.json({ ok: true });
+    }
+    let r = [];
+    if (id && b.act == 'accept' && (!mail || u.verified)) r = await q('update team set member_id = $2 where id = $1 and email = $3 and member_id is null returning id', [id, u.id, u.email]);
+    if (id && b.act == 'remove') r = await q('delete from team where id = $1 and (owner_id = $2 or member_id = $2 or (email = $3 and member_id is null)) returning id', [id, u.id, u.email]);
+    if (b.act == 'leave') r = await q('delete from team where owner_id = $1 and member_id = $2 returning id', [text(b.id, 80), u.id]);
     return r.length ? c.json({ ok: true }) : no(c, 'missing', 404);
   });
 
   // অ্যাডমিন
   app.use('/api/admin', async (c, next) => { const u = await me(c); if (u?.role != 'admin') return no(c, 'missing', 404); await next(); });
   app.get('/api/admin', async c => {
-    const [reports, campaigns, users, messages] = await Promise.all([
-      q(`select r.id::text, r.reason, r.detail, r.email, r.state, c.id as cid, c.title ${FROM} join report r on r.campaign_id = c.id order by r.state = 'open' desc, r.created_at desc limit 100`),
+    const [reports, campaigns, users, messages, orders] = await Promise.all([
+      q(`select r.id::text, r.reason, r.detail, r.email, r.state, c.id as cid, c.title, array(select f.id from frame f where f.campaign_id = c.id order by f.pos, f.id) as fr ${FROM} join report r on r.campaign_id = c.id order by r.state = 'open' desc, r.created_at desc limit 100`),
       q(`select ${COLS}, c.hidden, c.paused ${FROM} order by c.created_at desc limit 100`),
-      q('select id, name, email, role, suspended from "user" order by "createdAt" desc limit 100'),
-      q('select id::text, topic, name, email, body, done from message order by done, created_at desc limit 100')]);
-    return c.json({ reports, campaigns, users, messages });
+      q(`select u.id, u.name, u.email, u.role, u.suspended, ${PLAN} as plan from "user" u order by u."createdAt" desc limit 100`),
+      q('select id::text, topic, name, email, body, done from message order by done, created_at desc limit 100'),
+      q(`select o.id::text, o.cycle, o.amount, o.ref, o.state, u.name, u.email from plan_order o join "user" u on u.id = o.user_id order by o.state = 'pending' desc, o.created_at desc limit 100`)]);
+    return c.json({ reports, campaigns, users, messages, orders });
   });
   const ACT = {
     keep: id => q(`update report set state = 'kept' where id = $1::bigint returning id`, [id]),
@@ -180,10 +328,23 @@ export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits 
     suspend: async id => { const r = await q(`update "user" set suspended = true where id = $1 and role <> 'admin' returning id`, [id]); if (r.length) await q('delete from "session" where "userId" = $1', [id]); return r; },
     restore: id => q('update "user" set suspended = false where id = $1 returning id', [id]),
     done: id => q('update message set done = true where id = $1::bigint returning id', [id]),
+    // টাকা মিলিয়ে দেখার পর: মেয়াদ চলমান থাকলে তার শেষ থেকে বাড়ে
+    paid: async id => {
+      const r = await tx(async db => {
+        const { rows: [o] } = await db.query(`update plan_order set state = 'paid' where id = $1::bigint and state = 'pending' returning user_id, cycle`, [id]);
+        if (!o) return [];
+        return (await db.query(`update "user" u set "planUntil" = case when ${PLAN} = 'institution' then u."planUntil" else greatest(now(), case when ${PLAN} = 'organiser' then u."planUntil" end) + $2::interval end, plan = case when ${PLAN} = 'institution' then plan else 'organiser' end where u.id = $1 returning u.id`, [o.user_id, o.cycle == 'y' ? '1 year' : '1 month'])).rows;
+      });
+      if (r.length) await notify(r[0].id, null, 'Ek Frame: your plan is active / আপনার প্ল্যান চালু হয়েছে', `Your Organiser plan is active.\nআপনার আয়োজক প্ল্যান চালু হয়েছে।\n\n${baseURL}/plan`);
+      return r;
+    },
+    unpaid: id => q(`update plan_order set state = 'cancelled' where id = $1::bigint and state = 'pending' returning id`, [id]),
+    institution: id => q(`update "user" set plan = 'institution', "planUntil" = null where id = $1 returning id`, [id]),
+    starter: id => q(`update "user" set plan = 'starter', "planUntil" = null where id = $1 returning id`, [id]),
     undone: id => q('update message set done = false where id = $1::bigint returning id', [id]),
   };
   app.post('/api/admin', async c => {
-    const b = await json(c), numeric = ['keep', 'remove', 'reopen', 'done', 'undone'].includes(b.act);
+    const b = await json(c), numeric = ['keep', 'remove', 'reopen', 'done', 'undone', 'paid', 'unpaid'].includes(b.act);
     if (!Object.hasOwn(ACT, b.act ?? '') || typeof b.id != 'string' || (numeric && !/^\d{1,18}$/.test(b.id))) return no(c, 'fields');
     return (await ACT[b.act](b.id)).length ? c.json({ ok: true }) : no(c, 'missing', 404);
   });
@@ -195,21 +356,20 @@ export async function makeApp({ pool, auth, baseURL, mail, google, ipOf, limits 
   for (const f of FILES) app.get('/' + f, c => c.body(files[f], 200, { 'Content-Type': TYPES[f.split('.')[1]], 'Cache-Control': 'no-cache' }));
   const page = async (c, status, m = {}) => {
     const u = await me(c), url = baseURL + c.req.path, title = m.title ? m.title + ' · Ek Frame' : 'Ek Frame', desc = m.desc || 'Photo frames for the days and causes people share.';
-    const boot = { user: u && { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin' }, mail: !!mail, google: !!google, list: await q(`select ${COLS} ${FROM} where ${OPEN} order by c.created_at desc limit 60`) };
-    const head = `<base href="/"><meta name="description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Ek Frame"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">${m.img ? `<meta property="og:image" content="${esc(m.img)}"><meta property="og:image:width" content="1080"><meta property="og:image:height" content="1080"><meta name="twitter:card" content="summary_large_image">` : ''}${status == 404 ? '<meta name="robots" content="noindex">' : ''}<script type="application/json" id="boot">${JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')}</script>`;
+    const boot = { user: await self(u), mail: !!mail, google: !!google, payNote, prices: PRICES, list: await q(`select ${COLS} ${FROM} where ${LISTED} order by c.created_at desc limit 60`) };
+    const head = `<base href="/"><meta name="description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Ek Frame"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">${m.img ? `<meta property="og:image" content="${esc(m.img)}"><meta property="og:image:width" content="1080"><meta property="og:image:height" content="1080"><meta name="twitter:card" content="summary_large_image">` : ''}${status == 404 || m.noindex ? '<meta name="robots" content="noindex">' : ''}<script type="application/json" id="boot">${JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')}</script>`;
     return c.html(shell.replace('<title>Ek Frame</title>', () => `<title>${esc(title)}</title>${head}`), status, { 'Cache-Control': 'no-store' });
   };
   app.get('/', c => page(c, 200));
   app.get('/c/:id', async c => {
     const id = c.req.param('id');
     if (BUILTIN.includes(id)) return page(c, 200);
-    const [r] = await q(`select ${COLS} ${FROM} where c.id = $1 and ${OPEN}`, [id]);
-    if (r) return page(c, 200, { title: r.title, desc: r.desc || undefined, img: `${baseURL}/og/${r.id}.jpg` });
-    const u = await me(c), own = u && (await q('select 1 from campaign where id = $1 and (owner_id = $2 or $3)', [id, u.id, u.role == 'admin'])).length;
-    return page(c, own ? 200 : 404);
+    const { level, r } = await look(c, id);
+    if (level == 'open' || (level == 'manage' && r.vis != 'private' && !r.paused && !r.hidden)) return page(c, 200, r.vis == 'private' ? {} : { title: r.title, desc: r.desc || undefined, img: `${baseURL}/og/${r.id}/${r.fr[0]}.jpg`, noindex: r.vis != 'public' });
+    return page(c, level ? 200 : 404, { noindex: true });
   });
-  app.get('/u/:id', async c => { const [r] = await q(`select u.name, u.bio ${FROM} where u.id = $1 and ${OPEN} limit 1`, [c.req.param('id')]); return page(c, r ? 200 : 404, r && { title: r.name, desc: r.bio }); });
-  app.get('/:p{stats|report}/:id', c => page(c, 200));
+  app.get('/u/:id', async c => { const [r] = await q(`select u.name, u.bio ${FROM} where u.id = $1 and ${LISTED} limit 1`, [c.req.param('id')]); return page(c, r ? 200 : 404, r && { title: r.name, desc: r.bio }); });
+  app.get('/:p{stats|report|edit}/:id', c => page(c, 200));
   app.get('/:p', c => page(c, PAGES.includes(c.req.param('p')) ? 200 : 404));
   app.notFound(c => page(c, 404));
   return app;

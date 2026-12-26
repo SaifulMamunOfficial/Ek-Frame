@@ -19,6 +19,6 @@ if (!mail) console.warn('SMTP_URL is not set: password resets and email checks a
 if (!e.AUTH_SECRET) console.warn('AUTH_SECRET is not set: everyone is logged out when the server restarts.');
 const google = e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null;
 const ipOf = c => e.IP_HEADER ? c.req.header(e.IP_HEADER) : getConnInfo(c).remote.address;
-const app = await makeApp({ pool, auth: makeAuth({ pool, secret, baseURL, mail, google }), baseURL, mail, google, ipOf });
+const app = await makeApp({ pool, auth: makeAuth({ pool, secret, baseURL, mail, google }), secret, payNote: e.PAY_NOTE || '', baseURL, mail, google, ipOf });
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Ek Frame is running at ${baseURL}`));
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => server.close(() => pool.end().then(() => process.exit())));

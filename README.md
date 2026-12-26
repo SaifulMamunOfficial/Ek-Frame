@@ -27,16 +27,23 @@ Opening `public/index.html` directly shows a demo with sample data and no accoun
 
 ## Works
 
-- Sign up, log in, email check, password reset and change, delete account
-- Publish a frame, permanent link with a share picture, pause, delete, daily visits and saves
+- Sign up, log in, email check, change email, password reset and change, delete account
+- Publish up to 8 frames per campaign, permanent link with a share picture, edit, pause, delete, daily visits and saves
+- Public, link-only and private (code) campaigns
+- Plans: Starter, Organiser, Institution. Limits are enforced on the server
+- Institution: logo and colour on campaign pages, team members
+- Emails for milestones and reports, with on and off switches
 - Creator profiles, search, reports, contact messages, admin review desk
 - English (default) and Bangla, light and night mode
 
+## Taking payment
+
+An organiser pays you directly, then sends the transaction number on `/plan`. An admin checks it under Admin, Plan requests and marks it received, which turns the plan on for a month or a year. Put your payment instructions in `PAY_NOTE`. Prices are `PRICES` in `server/app.js` and the matching `data-bdt` in `public/index.html`. The Institution plan is given by an admin under Creators.
+
 ## Not done yet
 
-- Payments and plan limits: prices are drafts
-- Private or link-only campaigns, several frames per campaign, notification emails
-- Privacy, terms and other policies are drafts and need legal review
+- Automatic payment through a gateway: needs a merchant account
+- Prices are drafts, and the policies need legal review
 
 ## Files
 

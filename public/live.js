@@ -1,18 +1,35 @@
 // সার্ভার থেকে খুললে (boot তথ্য থাকলে) আসল অ্যাকাউন্ট ও ডেটাবেস; শুধু ফাইল খুললে LIVE থাকে null, নমুনা চলে।
 const LIVE=(()=>{
 const el=document.getElementById('boot');if(!el)return null;
-const B=JSON.parse(el.textContent),root=document.documentElement,P={frame:'/c/',creator:'/u/',stats:'/stats/',report:'/report/'};
+const B=JSON.parse(el.textContent),root=document.documentElement,P={frame:'/c/',creator:'/u/',stats:'/stats/',report:'/report/',edit:'/edit/'};
 root.dataset.live='1';
-addText(`local|Once published, anyone with the link can use the frame.|প্রকাশ করলে লিংক পেলে যে কেউ ফ্রেমটি ব্যবহার করতে পারবে।
+addText(`draft|Draft prices, to be confirmed before launch.|দামগুলো খসড়া, চালুর আগে চূড়ান্ত হবে।
+wait|Square PNG, up to 5 MB each, transparent where the photo goes.|প্রতিটি বর্গাকার PNG, ৫ MB পর্যন্ত, ছবির জায়গা স্বচ্ছ।
+plan1|The free plan allows one frame per campaign. The Organiser plan allows eight.|ফ্রি প্ল্যানে প্রতি ক্যাম্পেইনে একটি ফ্রেম দেওয়া যায়। আয়োজক প্ল্যানে আটটি।
+ePlan|This needs the Organiser plan. You can get it on the plan page.|এর জন্য আয়োজক প্ল্যান লাগবে। প্ল্যান পেজ থেকে নিতে পারবেন।
+eCode|That code is not right.|কোডটি ঠিক নয়।
+shortcode|The code needs at least 4 characters.|কোড অন্তত ৪ অক্ষরের হতে হবে।
+badlogo|We could not read that picture. Try a PNG or JPG.|ছবিটি পড়া গেল না। PNG বা JPG দিন।
+teamfull|A team can have up to 10 members.|একটি দলে ১০ জন পর্যন্ত থাকতে পারেন।
+mailCh|Follow the links we email you to finish the change.|বদল শেষ করতে ইমেইলে পাঠানো লিংকগুলো খুলুন।
+plSent|Request sent. We will check it soon.|অনুরোধ পাঠানো হয়েছে। আমরা শিগগিরই দেখব।
+adO|Plan requests|প্ল্যানের অনুরোধ
+adPaid|Paid|টাকা পেয়েছি
+adCanc|Cancelled|বাতিল
+adGot|Payment received|টাকা পেয়েছি
+adNot|Reject|বাতিল করুন
+adInst|Give Institution plan|প্রতিষ্ঠান প্ল্যান দিন
+adFree|Move to free plan|ফ্রি প্ল্যানে নিন
+local|You can edit, pause or delete it at any time.|যেকোনো সময় এডিট করতে, বন্ধ রাখতে বা মুছতে পারবেন।
 open|Publish campaign|ক্যাম্পেইন প্রকাশ করুন
 crsJP|Publish a campaign and your public profile appears here.|ক্যাম্পেইন প্রকাশ করলেই এখানে আপনার পাবলিক প্রোফাইল দেখা যাবে।
 a2|No. You only need one to publish your own campaign.|না। শুধু নিজের ক্যাম্পেইন প্রকাশ করতে লাগে।
 a4|Yes. Every campaign people publish has a report link, and our team reviews each report.|হ্যাঁ। মানুষের প্রকাশ করা প্রতিটি ক্যাম্পেইনে অভিযোগের লিংক আছে, আর আমাদের দল প্রতিটি অভিযোগ দেখে।
 hq5|How do I publish my own campaign?|নিজের ক্যাম্পেইন কীভাবে প্রকাশ করব?
 ha5|Sign up, add your frame on the create page and publish. You get a link that stays the same.|সাইন আপ করুন, তৈরির পেজে ফ্রেম দিন, তারপর প্রকাশ করুন। একটি স্থায়ী লিংক পাবেন।
-about9|You can add photos, open an account and publish campaigns today. Paid plans come next.|এখনই ছবি বসানো, অ্যাকাউন্ট খোলা ও ক্যাম্পেইন প্রকাশ করা যায়। পেইড প্ল্যান এর পরে আসবে।
-privacy4|The site remembers your language and light or night mode in your browser. When you log in, it also keeps a cookie so you stay logged in.|সাইট আপনার ব্রাউজারে ভাষা ও লাইট বা নাইট মোড মনে রাখে। লগ ইন করলে সেটি ধরে রাখতে একটি কুকিও রাখে।
-privacy6|We keep your name, your email, and the frames and campaign details you publish. Your password is stored only in scrambled form. For each log in we also keep the internet address and browser name, to protect your account.|আমরা রাখি আপনার নাম, ইমেইল, আর আপনার প্রকাশ করা ফ্রেম ও ক্যাম্পেইনের তথ্য। পাসওয়ার্ড থাকে শুধু এমন রূপে, যা পড়া যায় না। অ্যাকাউন্টের নিরাপত্তার জন্য প্রতিবার লগ ইনের ইন্টারনেট ঠিকানা ও ব্রাউজারের নামও রাখা হয়।
+about9|You can add photos, open an account and publish campaigns today.|এখনই ছবি বসানো, অ্যাকাউন্ট খোলা ও ক্যাম্পেইন প্রকাশ করা যায়।
+privacy4|The site remembers your language and light or night mode in your browser. When you log in, it also keeps a cookie so you stay logged in, and another for each private campaign you open.|সাইট আপনার ব্রাউজারে ভাষা ও লাইট বা নাইট মোড মনে রাখে। লগ ইন করলে সেটি ধরে রাখতে একটি কুকি রাখে, আর প্রতিটি প্রাইভেট ক্যাম্পেইন খুললে আরেকটি।
+privacy6|We keep your name, your email, and the frames and campaign details you publish. Your password is stored only in scrambled form. For each log in we also keep the internet address and browser name, to protect your account. If you ask for a paid plan, we keep the transaction number you give us. If you invite team members, we keep their emails.|আমরা রাখি আপনার নাম, ইমেইল, আর আপনার প্রকাশ করা ফ্রেম ও ক্যাম্পেইনের তথ্য। পাসওয়ার্ড থাকে শুধু এমন রূপে, যা পড়া যায় না। অ্যাকাউন্টের নিরাপত্তার জন্য প্রতিবার লগ ইনের ইন্টারনেট ঠিকানা ও ব্রাউজারের নামও রাখা হয়। পেইড প্ল্যান চাইলে আপনার দেওয়া লেনদেন নম্বর রাখি, আর দলে কাউকে আমন্ত্রণ জানালে তাঁর ইমেইল।
 privacy8|Organisers see how many people visited a campaign and how many photos were made. They see totals only, never who you are or what your photo looks like.|আয়োজক দেখতে পান কতজন ক্যাম্পেইনে এলেন আর কতটি ছবি তৈরি হলো। শুধু মোট সংখ্যা দেখেন, আপনি কে বা আপনার ছবি কেমন তা নয়।
 eLogin|The email or password is not right.|ইমেইল বা পাসওয়ার্ড ঠিক নয়।
 eTaken|That email already has an account. Log in instead.|এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগ ইন করুন।
@@ -53,35 +70,43 @@ adMark|Mark done|হয়ে গেছে ধরুন`);
 const known=new Map,byId=id=>known.get(id),blank=document.createElement('canvas');blank.width=blank.height=1;
 const pic=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});
 // সার্ভারের ক্যাম্পেইন; ছবি লাগলে তবেই নামে
-const make=r=>{let f=known.get(r.id);if(!f){f={src:true,got:{},wait:{},get img(){return this.got.big||this.got.small||blank},need(k){return this.wait[k]??=pic(k=='big'?`/f/${this.id}.png`:`/s/${this.id}.webp`).then(i=>{this.got[k]=i},e=>{delete this.wait[k];throw e})}};known.set(r.id,f)}return Object.assign(f,r)};
+const make=r=>{let f=known.get(r.id);if(!f){f={src:true,got:{},wait:{},fr:[],get img(){const n=this.fr[this.v||0];return this.got['big'+n]||this.got['small'+n]||blank},has(k,i){return this.got[k+this.fr[i]]},need(k,i){const n=this.fr[i],w=k+n;return this.wait[w]??=pic(k=='big'?`/f/${this.id}/${n}.png`:`/s/${this.id}/${n}.webp`).then(m=>this.got[w]=m,e=>{delete this.wait[w];throw e})}};known.set(r.id,f)}return Object.assign(f,{locked:false},r)};
 const list=f=>{if(!F.includes(f))F.push(f);return f},unlist=f=>{const i=F.indexOf(f);if(i>=0)F.splice(i,1)};
 const call=async(path,method='GET',body)=>{let r;try{r=await fetch(path,{method,...(body instanceof FormData?{body}:body!==undefined&&{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})}catch{throw{code:'net'}}const j=await r.json().catch(()=>null);if(!r.ok)throw{code:r.status==429?'slow':j?.error||j?.code||'server',status:r.status};return j};
-const ERR={net:'eNet',slow:'eSlow',login:'needLogin',verify:'eVerify',fields:'eFields',missing:'eMissing',INVALID_EMAIL_OR_PASSWORD:'eLogin',USER_ALREADY_EXISTS:'eTaken',USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:'eTaken',SUSPENDED:'eSusp',PASSWORD_TOO_SHORT:'npShort',INVALID_TOKEN:'eToken',TOKEN_EXPIRED:'eToken',INVALID_PASSWORD:'ePass',SESSION_NOT_FRESH:'eFresh',SESSION_EXPIRED:'eFresh',USER_ALREADY_HAS_PASSWORD:'eFields',INVALID_EMAIL:'eFields',VALIDATION_ERROR:'eFields',BAD_NAME:'eFields',BAD_BIO:'eFields'};
-const err=e=>ERR[e?.code]||(['need','type','big','square','solid','badpng'].includes(e?.code)?e.code:(console.error(e),'eGen'));
-const url=k=>{const m=k.match(/^(frame|creator|stats|report)-(.+)$/);return m?P[m[1]]+encodeURIComponent(m[2]):k=='home'||!k?'/':'/'+k};
-const key=()=>{let p;try{p=decodeURIComponent(location.pathname)}catch{return'notfound'}p=p.replace(/\/+$/,'');if(!p)return'home';for(const k in P)if(p.startsWith(P[k]))return k+'-'+p.slice(P[k].length);return/^\/[a-z]+$/.test(p)&&p!='/frame'&&p!='/creator'?p.slice(1):'notfound'};
-const L={user:null,mine:[],creators:[],prof:null,desk:null,google:B.google,mail:B.mail,byId,url,key,err,
+const st=new Map;
+const ERR={net:'eNet',slow:'eSlow',login:'needLogin',verify:'eVerify',fields:'eFields',missing:'eMissing',plan:'ePlan',code:'eCode',INVALID_EMAIL_OR_PASSWORD:'eLogin',USER_ALREADY_EXISTS:'eTaken',USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:'eTaken',SUSPENDED:'eSusp',PASSWORD_TOO_SHORT:'npShort',INVALID_TOKEN:'eToken',TOKEN_EXPIRED:'eToken',INVALID_PASSWORD:'ePass',SESSION_NOT_FRESH:'eFresh',SESSION_EXPIRED:'eFresh',USER_ALREADY_HAS_PASSWORD:'eFields',INVALID_EMAIL:'eFields',VALIDATION_ERROR:'eFields',BAD_NAME:'eFields',BAD_BIO:'eFields'};
+const err=e=>ERR[e?.code]||(['need','type','big','square','solid','badpng','many','shortcode','badlogo','teamfull'].includes(e?.code)?e.code:(console.error(e),'eGen'));
+const url=k=>{const m=k.match(/^(frame|creator|stats|report|edit)-(.+)$/);return m?P[m[1]]+encodeURIComponent(m[2]):k=='home'||!k?'/':'/'+k};
+const key=()=>{let p;try{p=decodeURIComponent(location.pathname)}catch{return'notfound'}p=p.replace(/\/+$/,'');if(!p)return'home';for(const k in P)if(p.startsWith(P[k]))return k+'-'+p.slice(P[k].length);return/^\/[a-z]+$/.test(p)&&p!='/frame'&&p!='/creator'&&p!='/locked'&&p!='/edit'?p.slice(1):'notfound'};
+const PN={starter:'pl1',organiser:'pl2',institution:'pl3'},VN={link:'visL',private:'visC'};
+const L={user:null,PN,next:null,edit:null,
+ // নতুন ক্যাম্পেইনে নিজের প্ল্যান, দলের হলে প্রতিষ্ঠানের
+ max:ed=>{const u=L.user,o=ed?L.edit?.oid:document.getElementById('ca').value;return!u?8:o&&o!=u.id?8:u.max},mine:[],creators:[],prof:null,desk:null,google:B.google,mail:B.mail,byId,url,key,err,
  who:()=>[...new Map(F.filter(f=>f.src).map(f=>[f.oid,{id:f.oid,name:f.oname}])).values()],
  setUser(u){L.user=u;u?root.dataset.in='1':delete root.dataset.in;u?.admin?root.dataset.admin='1':delete root.dataset.admin},
- boot(){L.setUser(B.user);B.list.forEach(r=>list(make(r)))},
+ boot(){L.setUser(B.user);B.list.forEach(r=>list(make(r)));st.set('|all',{n:1,more:B.list.length==60})},
  // পেজ দেখানোর আগে যা লাগে; ফেরত দেয় অন্য কোনো পেজে যেতে হলে তার চাবি
  async load(k){const[v,...x]=k.split('-'),id=x.join('-');
-  if(['dashboard','stats','settings'].includes(v)&&!L.user)return'login';if(v=='admin'&&!L.user?.admin)return'notfound';if((k=='login'||k=='signup')&&L.user)return'dashboard';
+  L.edit=null;if(['dashboard','stats','settings','plan','edit'].includes(v)&&!L.user){L.next=k;return'login'}
+  if(['dashboard','settings','plan'].includes(v)||k=='create'&&L.user){L.setUser(await call('/api/me'));if(!L.user&&v!='create'){L.next=k;return'login'}}
+  if(v=='edit')try{const r=await call('/api/campaigns/'+encodeURIComponent(id));if(!('code'in r))return'notfound';L.edit=make(r)}catch(e){if(e.code!='missing')throw e;return'notfound'}
+  if(v=='admin'&&!L.user?.admin)return'notfound';if((k=='login'||k=='signup')&&L.user)return'dashboard';
   if(v=='frame'&&!F.some(f=>f.id==id)){known.delete(id);try{make(await call('/api/campaigns/'+encodeURIComponent(id)))}catch(e){if(e.code!='missing')throw e}}
   if(v=='report'&&id&&!known.has(id))try{list(make(await call('/api/campaigns/'+encodeURIComponent(id))))}catch(e){if(e.code!='missing')throw e}
-  if(k=='creators')(L.creators=await call('/api/creators')).forEach(c=>c.fs.forEach(id=>known.has(id)||make({id})));
+  if(k=='creators')(L.creators=await call('/api/creators')).forEach(c=>{c.fs=[c.fc];known.has(c.fc)||make({id:c.fc,fr:[c.ff]})});
   if(v=='creator'){L.prof=null;try{const p=await call('/api/creators/'+encodeURIComponent(id));p.fs=p.list.map(r=>list(make(r)).id);L.prof=p}catch(e){if(e.code!='missing')throw e}}
   if(v=='dashboard'||v=='stats')L.mine=(await call('/api/mine')).map(make);
-  if(v=='admin'){L.desk=await call('/api/admin');L.desk.campaigns.forEach(make);L.desk.reports.forEach(r=>known.has(r.cid)||make({id:r.cid}))}
+  if(v=='admin'){L.desk=await call('/api/admin');L.desk.campaigns.forEach(make);L.desk.reports.forEach(r=>known.has(r.cid)||make({id:r.cid,fr:r.fr}))}
  },
- search:(()=>{let last='',tm=0;return(q,c,done)=>{const k=q+'|'+c;if(k==last)return;last=k;clearTimeout(tm);tm=setTimeout(async()=>{try{const n=F.length;(await call(`/api/campaigns?q=${encodeURIComponent(q)}&c=${c}`)).forEach(r=>list(make(r)));if(F.length!=n&&last==k)done()}catch{}},250)}})(),
+ search:(()=>{let last='|all',tm=0;const get=async(q,c,done)=>{const k=q+'|'+c,n=st.get(k)?.n||0,r=await call(`/api/campaigns?q=${encodeURIComponent(q)}&c=${c}&page=${n}`);r.forEach(x=>list(make(x)));st.set(k,{n:n+1,more:r.length==60});if(last==k)done()};
+  return(q,c,done)=>{const k=q+'|'+c;last=k;clearTimeout(tm);if(L.mb){L.mb.hidden=!st.get(k)?.more;L.mb.onclick=async()=>{L.mb.disabled=true;try{await get(q,c,done)}catch(e){L.say(err(e))}L.mb.disabled=false}}if(!st.has(k))tm=setTimeout(()=>get(q,c,done).catch(()=>{}),250)}})(),
  count(f,k){if(!f?.src)return;if(k=='visit')try{if(sessionStorage['v'+f.id])return;sessionStorage['v'+f.id]=1}catch{}call('/api/count/'+f.id,'POST',{k}).catch(()=>{})},
- wire({$,all,t,put,esc,go,show,paint,getOwn,clearOwn}){
+ wire({$,all,t,num,put,esc,go,show,paint,getEd,getOwn,clearOwn}){
   const q=s=>document.querySelector(s),toast=document.createElement('div');toast.id='toast';toast.setAttribute('role','status');toast.hidden=true;document.body.append(toast);
   let tm=0;const say=k=>{put(toast,k);toast.hidden=false;clearTimeout(tm);tm=setTimeout(()=>toast.hidden=true,6000)};L.say=say;
   const st=f=>f.querySelector('[role=status]'),busy=async(f,fn)=>{const b=[...f.querySelectorAll('button')];if(b.some(x=>x.disabled))return;b.forEach(x=>x.disabled=true);try{await fn()}catch(e){put(st(f),err(e))}finally{b.forEach(x=>x.disabled=false)}};
   const on=(f,fn)=>f.onsubmit=e=>{e.preventDefault();busy(f,fn)};
-  const entered=async()=>{L.setUser(await call('/api/me'));all('[data-auth] input').forEach(i=>i.value='');go(getOwn()?'create':'dashboard')};
+  const entered=async()=>{L.setUser(await call('/api/me'));all('[data-auth] input').forEach(i=>i.value='');const n=L.next;L.next=null;go(getOwn()?(getEd()?'edit-'+getEd():'create'):n||'dashboard')};
   // লগ ইন, সাইন আপ
   const li=q('[data-v=login] form'),su=q('[data-v=signup] form');[li,su].forEach(f=>{const s=st(f);delete s.dataset.t;s.textContent='';const g=f.querySelector('[data-nope]');g.hidden=f.querySelector('.or').hidden=!L.google;g.onclick=()=>busy(f,async()=>{location.href=(await call('/api/auth/sign-in/social','POST',{provider:'google',callbackURL:'/dashboard',errorCallbackURL:'/login'})).url})});
   for(const[id,a]of Object.entries({'login-email':'username','login-pass':'current-password','signup-name':'name','signup-email':'email','signup-pass':'new-password','fo-mail':'email','np-a':'new-password','np-b':'new-password','co-mail':'email','co-name':'name','re-mail':'email'}))$(id).autocomplete=a;$('signup-pass').minLength=8;$('signup-name').maxLength=80;
@@ -100,26 +125,50 @@ const L={user:null,mine:[],creators:[],prof:null,desk:null,google:B.google,mail:
   on(co,async()=>{await call('/api/messages','POST',{topic:$('co-topic').value,name:$('co-name').value,email:$('co-mail').value,body:$('co-msg').value});$('co-msg').value='';put(st(co),'sent')});
   $('rf').required=true;on(re,async()=>{await call('/api/reports','POST',{campaign:$('rf').value,reason:re.elements.why.value,detail:$('re-more').value,email:$('re-mail').value});$('re-more').value='';re.elements.why.forEach(r=>r.checked=false);put(st(re),'sent')});
   // সেটিংস
-  const[pf,ef,nf,df]=all('[data-v=settings] form');$('se-bio').maxLength=300;nf.hidden=true;$('se-name').required=true;
+  const[pf,ef,nf,df]=['sf-pro','sf-mail','sf-note','sf-del'].map($);$('se-bio').maxLength=300;const[n1,n2]=nf.querySelectorAll('input');$('se-name').required=true;
   on(pf,async()=>{await call('/api/auth/update-user','POST',{name:$('se-name').value,bio:$('se-bio').value});L.setUser(await call('/api/me'));put(st(pf),'savedS')});
-  $('se-mail').readOnly=true;ef.querySelector('button').remove();ef.onsubmit=e=>e.preventDefault();
+  if(L.mail)on(ef,async()=>{const m=$('se-mail').value.trim();if(m.toLowerCase()==L.user.email)return;await call('/api/auth/change-email','POST',{newEmail:m,callbackURL:'/settings'});put(st(ef),'mailCh')});else{$('se-mail').readOnly=true;ef.querySelector('button').remove();ef.onsubmit=e=>e.preventDefault()}
+  on(nf,async()=>{await call('/api/prefs','POST',{mm:n1.checked,mr:n2.checked});put(st(nf),'savedS')});nf.hidden=!L.mail;
+  const again=async()=>{L.setUser(await call('/api/me'));account()},brf=$('brf'),tmf=$('tmf'),plf=$('plf');
+  const mem=(name,sub,...b)=>`<div><span><b>${esc(name)}</b><small>${t(sub)}</small></span><span class="acts">${b.map(([k,act,id])=>`<button type="button" data-tm="${act}:${esc(id)}" aria-label="${esc(t(k)+': '+name)}">${t(k)}</button>`).join('')}</span></div>`;
+  const day=d=>new Date(d).toLocaleDateString(LANGS[root.lang]?.locale,{day:'numeric',month:'long',year:'numeric'});
+  // প্ল্যান, ব্র্যান্ড ও দলের অংশ ব্যবহারকারীর তথ্য দিয়ে সাজায়
+  const account=()=>{const u=L.user;if(!u)return;const inst=u.plan=='institution';put($('sepl'),PN[u.plan]);brf.hidden=!inst;tmf.hidden=!inst&&!u.team.length;$('tmo').hidden=!u.teams.length&&!u.invites.length;
+   $('br-c').value=u.brand?.colour||'#0f5257';$('br-i').hidden=$('br-w').hidden=!u.brand?.logo;if(u.brand?.logo)$('br-i').src=`/logo/${u.id}?${Date.now()}`;$('br-x').checked=false;$('br-l').value='';
+   $('tml').innerHTML=u.team.map(m=>mem(m.email,m.joined?'tmIn':'tmWait',['remove','remove',m.id])).join('');$('tmi').innerHTML=u.invites.map(m=>mem(m.name,'tmInv',['tmYes','accept',m.id],['tmNo','remove',m.id])).join('')+u.teams.map(m=>mem(m.name,'tmIn',['tmLeave','leave',m.id])).join('');
+   $('pl-n').textContent=t(PN[u.plan]);$('pl-u').textContent=u.until?t('plUntil')+': '+day(u.until):'';plf.hidden=inst;$('pl-h').textContent=t(u.plan=='organiser'?'plMore':'plBuy');
+   for(const c of['m','y'])q(`[data-amt=${c}]`).textContent=`৳${num(B.prices[c])} ${t(c=='y'?'pery':'perm')}`;$('pl-p').textContent=B.payNote?t('plHow')+' '+B.payNote:t('plNoPay');
+   $('pl-w').hidden=$('pl-x').hidden=!u.order;if(u.order){plf.elements.cyc.value=u.order.cycle;$('pl-r').value=u.order.ref}
+   $('caw').hidden=!u.teams.length;const was=$('ca').value;$('ca').innerHTML=[u,...u.teams].map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');if(was)$('ca').value=was;if(!$('ca').value)$('ca').value=u.id};
+  on(brf,async()=>{const d=new FormData,f=$('br-l').files[0];d.set('colour',$('br-c').value);if(f)d.set('logo',f);if($('br-x').checked)d.set('drop','1');await call('/api/brand','POST',d);await again();put(st(brf),'savedS')});
+  on(tmf,async()=>{await call('/api/team','POST',{act:'add',email:$('tm-e').value.trim()});$('tm-e').value='';await again()});
+  $('tml').onclick=$('tmi').onclick=async e=>{const k=e.target.closest('[data-tm]')?.dataset.tm;if(!k)return;const i=k.indexOf(':');try{await call('/api/team','POST',{act:k.slice(0,i),id:k.slice(i+1)});await again()}catch(x){say(err(x))}};
+  on(plf,async()=>{await call('/api/orders','POST',{cycle:plf.elements.cyc.value,ref:$('pl-r').value.trim()});await again();put(st(plf),'plSent')});
+  $('pl-x').onclick=()=>busy(plf,async()=>{await call('/api/orders','DELETE');$('pl-r').value='';await again()});
+  on($('lkf'),async()=>{await call('/api/open/'+encodeURIComponent(key().slice(6)),'POST',{code:$('lk').value.trim()});$('lk').value='';show()});
+  L.sub=f=>(VN[f.vis]?'<br>'+t(VN[f.vis])+(f.code&&f.vis=='private'?': '+esc(f.code):''):'')+(f.oid!=L.user.id?'<br>'+esc(f.oname):'');
+  // প্রতিষ্ঠানের রং ও লোগো; লেখার রং উজ্জ্বলতা দেখে সাদা বা কালো
+  L.brand=(el,b,id,ava)=>{el.classList.toggle('brand',!!b);if(b){const[r,g,l]=[1,3,5].map(i=>{const x=parseInt(b.colour.slice(i,i+2),16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});el.style.setProperty('--brand',b.colour);el.style.setProperty('--brandon',.2126*r+.7152*g+.0722*l>.179?'#111':'#fff')}
+   let i=el.querySelector('.blogo');if(!b?.logo)return i?.remove();if(!i){i=new Image;i.className='blogo';ava?ava.parentNode.before(i):$('tb').before(i)}i.alt='';i.src='/logo/'+encodeURIComponent(id)};
+  const mb=document.createElement('button');mb.type='button';mb.dataset.t='moreC';mb.className='moreb';mb.hidden=true;$('list').after(mb);L.mb=mb;
+
   const dp=document.createElement('label');dp.className='f';dp.innerHTML='<span data-t="delPass"></span><input type="password" id="se-del" autocomplete="current-password">';df.querySelector('button').before(dp);
   on(df,async()=>{if(!confirm(t('delMe')))return;const p=$('se-del').value;await call('/api/auth/delete-user','POST',p?{password:p}:{});location.href='/'});
   // ড্যাশবোর্ড
   const ver=document.createElement('p');ver.className='note live';ver.id='ver';ver.innerHTML='<span data-t="verNote"></span> <button type="button" class="lnk" data-t="verSend"></button>';$('dn').before(ver);
   ver.querySelector('button').onclick=async()=>{try{await call('/api/auth/send-verification-email','POST',{email:L.user.email,callbackURL:'/dashboard'});say('sent')}catch(e){say(err(e))}};
-  L.dash=async(k,redraw)=>{const id=k.slice(1),f=byId(id);try{if(k[0]=='d'){if(!confirm(t('delAsk')))return;await call('/api/campaigns/'+id,'DELETE');L.mine=L.mine.filter(x=>x!=f);unlist(f);known.delete(id)}else{await call('/api/campaigns/'+id,'PATCH',{paused:!f.paused});f.paused=!f.paused;f.paused||f.hidden?unlist(f):list(f)}redraw()}catch(e){say(err(e))}};
+  L.dash=async(k,redraw)=>{const id=k.slice(1),f=byId(id);try{if(k[0]=='d'){if(!confirm(t('delAsk')))return;await call('/api/campaigns/'+id,'DELETE');L.mine=L.mine.filter(x=>x!=f);unlist(f);known.delete(id)}else{await call('/api/campaigns/'+id,'PATCH',{paused:!f.paused});f.paused=!f.paused;f.paused||f.hidden||f.vis!='public'?unlist(f):list(f)}redraw()}catch(e){say(err(e))}};
   L.act=async(k,redraw)=>{const[act,id]=[k.slice(0,k.indexOf(':')),k.slice(k.indexOf(':')+1)];try{await call('/api/admin','POST',{act,id});await L.load('admin');for(const f of[...F])if(f.src&&L.desk.campaigns.find(c=>c.id==f.id)?.hidden)unlist(f);redraw()}catch(e){say(err(e))}};
   // প্রকাশ
   const cf=$('cf');cf.onsubmit=e=>{e.preventDefault();const own=getOwn();if(!own)return put($('fmsg'),'need');if(!L.user){go('login');return say('needLogin')}
-   busyMsg(cf,$('fmsg'),async()=>{const b=await new Promise(r=>own.toBlob(r,'image/png')),d=new FormData;d.set('title',$('ct').value);d.set('desc',$('cd').value);d.set('cat',$('cc').value);d.set('frame',b,'frame.png');const f=list(make(await call('/api/campaigns','POST',d)));clearOwn();cf.reset();put($('fmsg'),'wait');paint();go('frame-'+f.id);say('pubDone')})};
+   busyMsg(cf,$('fmsg'),async()=>{const id=getEd(),as=$('ca').value,d=new FormData;d.set('title',$('ct').value);d.set('desc',$('cd').value);d.set('cat',$('cc').value);d.set('vis',$('cv2').value);d.set('code',$('ck').value.trim());if(id)d.set('keep',JSON.stringify(own.map(o=>o.id??null)));for(const o of own)if(!o.id)d.append('frame',await new Promise(r=>o.c.toBlob(r,'image/png')),'frame.png');const f=make(await call(id?'/api/campaigns/'+id:'/api/campaigns'+(as?'?as='+encodeURIComponent(as):''),id?'PUT':'POST',d));f.vis=='public'&&!f.paused&&!f.hidden?list(f):unlist(f);clearOwn();paint();go('frame-'+f.id);say(id?'savedS':'pubDone')})};
   const busyMsg=async(f,s,fn)=>{const b=f.querySelector('button.go');if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){if(e.code=='login'){L.setUser(null);go('login')}const k=err(e);k==e.code?put(s,k):say(k)}finally{b.disabled=false}};
   // শেয়ার
   const sh=document.createElement('div');sh.className='two';sh.innerHTML='<button type="button" id="cpy" data-t="copy"></button><button type="button" id="shr" data-t="share"></button>';$('tr').closest('p').before(sh);
   $('cpy').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);say('copied')}catch{prompt(t('copy'),location.origin+location.pathname)}};$('shr').hidden=!navigator.share;if(!navigator.share)sh.classList.replace('two','one');$('shr').onclick=()=>navigator.share({title:$('tt').textContent,url:location.origin+location.pathname}).catch(()=>{});
   // পেজ খোলার পর
-  L.after=(v,f)=>{if(v=='frame'){$('tr').closest('p').hidden=!f.src;L.count(f,'visit')}
-   if(v=='settings'){$('se-name').value=L.user.name;$('se-bio').value=L.user.bio;$('se-mail').value=L.user.email}ver.hidden=!(L.mail&&L.user&&!L.user.verified);
+  L.after=(v,f)=>{account();if(v=='frame'){$('tr').closest('p').hidden=!f.src;L.count(f,'visit')}
+   if(v=='settings'){$('se-name').value=L.user.name;$('se-bio').value=L.user.bio;$('se-mail').value=L.user.email;n1.checked=L.user.mm;n2.checked=L.user.mr}ver.hidden=!(L.mail&&L.user&&!L.user.verified);
    if(v=='newpass')cur.hidden=!!token()||!L.user;all('main form [role=status]:not(#fmsg)').forEach(s=>{delete s.dataset.t;s.textContent=''})};
   // ভেতরের লিংক আসল ঠিকানা পায়, আর চাপলে পুরো পেজ আবার নামে না
   const fix=a=>{const h=a.getAttribute('href');if(h?.[0]=='#'){a.dataset.k=h.slice(1);a.setAttribute('href',url(h.slice(1)))}},scan=n=>{if(n.nodeType==1){n.matches('a')&&fix(n);n.querySelectorAll('a[href^="#"]').forEach(fix)}};scan(document.body);
