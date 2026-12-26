@@ -135,6 +135,9 @@ aPay|On a paid plan|পেইড প্ল্যানে
 aInc|Received this month|এ মাসে পাওয়া
 aTodo|Waiting for you|আপনার অপেক্ষায়
 aFind|Search names, emails and campaigns|নাম, ইমেইল বা ক্যাম্পেইন খুঁজুন
+avL|Profile picture|প্রোফাইল ছবি
+avP|Choose picture|ছবি দিন
+avX|Remove picture|ছবি সরান
 frames|Frames|ফ্রেম
 pubAs|Publish as|কার নামে প্রকাশ
 vis|Who can see it|কারা দেখতে পাবেন

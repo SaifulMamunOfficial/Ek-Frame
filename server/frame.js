@@ -21,11 +21,20 @@ export async function readFrame(buf) {
 // ফেসবুক-হোয়াটসঅ্যাপে লিংক দিলে যে ছবি দেখা যায়
 export const preview = png => sharp(png).flatten({ background: '#e9e3d6' }).jpeg({ quality: 84 }).toBuffer();
 
+// প্রোফাইল ছবি: মাঝখান থেকে বর্গাকার, ছোট করে, ছবির ভেতরের লোকেশনের মতো তথ্য বাদ দিয়ে
+export async function readAvatar(buf) {
+  try {
+    const m = await sharp(buf, { limitInputPixels: 8000 * 8000 }).metadata();
+    if (!['png', 'jpeg', 'webp'].includes(m.format)) return null;
+    return await sharp(buf, { limitInputPixels: 8000 * 8000 }).rotate().resize(320, 320, { fit: 'cover' }).flatten({ background: '#fff' }).webp({ quality: 82 }).toBuffer();
+  } catch { return null; }
+}
+
 // প্রতিষ্ঠানের লোগো: ছোট PNG হিসেবে রাখা হয়
 export async function readLogo(buf) {
   try {
     const m = await sharp(buf, { limitInputPixels: 6000 * 6000 }).metadata();
     if (!['png', 'jpeg', 'webp'].includes(m.format)) return null;
-    return await sharp(buf).rotate().resize(480, 160, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+    return await sharp(buf, { limitInputPixels: 6000 * 6000 }).rotate().resize(480, 160, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
   } catch { return null; }
 }

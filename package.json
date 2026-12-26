@@ -9,6 +9,7 @@
     "start": "NODE_ENV=production node server/main.js",
     "dev": "node --env-file-if-exists=.env --watch server/main.js",
     "admin": "node --env-file-if-exists=.env server/make-admin.js",
+    "backup": "node --env-file-if-exists=.env server/backup.js",
     "test": "node --test tests/api.test.js"
   },
   "dependencies": {

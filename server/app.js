@@ -2,15 +2,16 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { readFile } from 'node:fs/promises';
+import { compress } from 'hono/compress';
 import { getCookie, setCookie } from 'hono/cookie';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFrame, readLogo, preview } from './frame.js';
+import { readAvatar, readFrame, readLogo, preview } from './frame.js';
 
 const PUB = new URL('../public/', import.meta.url);
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 const FILES = ['style.css', 'lang.js', 'live.js', 'pages-text.js', 'frames.js', 'pages.js', 'app.js'];
 const PAGES = ['explore', 'create', 'pricing', 'how', 'faq', 'login', 'signup', 'about', 'contact', 'help', 'creators', 'privacy', 'terms', 'rules', 'copyright', 'report', 'guide', 'forgot', 'newpass', 'dashboard', 'stats', 'settings', 'admin', 'plan'];
-const BUILTIN = ['bijoy', 'boishakh', 'rokto', 'milon', 'ekushey', 'eid', 'gach', 'nobin'];
+const BUILTIN = ['bijoy', 'boishakh', 'rokto', 'milon', 'ekushey', 'eid', 'gach', 'nobin', 'shadhinota', 'puja', 'borodin', 'nobborsho', 'shitbostro', 'nari', 'somaborton', 'shikkhok'];
 const CATS = ['national', 'festival', 'social', 'campus'], REASONS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'], TOPICS = ['coT1', 'coT2', 'coT3', 'coT4'];
 const TODAY = `(now() at time zone 'Asia/Dhaka')::date`;
 const SRC = ['facebook', 'messenger', 'whatsapp', 'instagram', 'search', 'site', 'direct', 'other'], DEV = ['phone', 'tablet', 'computer'], RANGE = [7, 30, 91, 364];
@@ -29,7 +30,7 @@ const COLS = `c.id, c.title, c.description as desc, c.category as c, c.owner_id 
   case when ${PLAN} = 'institution' then (select json_build_object('colour', b.colour, 'logo', b.logo is not null) from brand b where b.user_id = u.id) end as brand`;
 const FROM = 'from campaign c join "user" u on u.id = c.owner_id';
 // আয়োজক নিজে, অথবা প্রতিষ্ঠান প্ল্যানে তাঁর দলের সদস্য
-const MANAGES = p => `(c.owner_id = ${p} or (${PLAN} = 'institution' and exists (select 1 from team t where t.owner_id = c.owner_id and t.member_id = ${p})))`;
+const MANAGES = p => `(c.owner_id = ${p} or (${PLAN} = 'institution' and not u.suspended and exists (select 1 from team t where t.owner_id = c.owner_id and t.member_id = ${p})))`;
 
 export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNote = '', ipOf, limits = true }) {
   const app = new Hono(), q = async (sql, a) => (await pool.query(sql, a)).rows;
@@ -37,28 +38,33 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   const files = Object.fromEntries(await Promise.all(FILES.map(async f => [f, await readFile(new URL(f, PUB))])));
 
   // সহজ সীমা: এক ঠিকানা থেকে ঘণ্টায় কতবার
-  const hits = new Map();
+  const hits = new Map(); let sweep = 0;
+  // IPv6-এ একজনের হাতেই অসংখ্য ঠিকানা থাকে, তাই প্রথম অর্ধেক ধরে গোনা হয়
+  const network = ip => { if (!ip?.includes(':') || ip.includes('.')) return ip; const [a, b] = ip.split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : []; return (b === undefined ? x : [...x, ...Array(Math.max(0, 8 - x.length - y.length)).fill('0'), ...y]).slice(0, 4).map(h => h.replace(/^0+(?=.)/, '')).join(':') + '::'; };
   const limited = (key, max) => {
     if (!limits) return false;
     const now = Date.now(), h = hits.get(key);
-    if (hits.size > 20000) for (const [k, v] of hits) if (v.end < now) hits.delete(k);
+    if (now > sweep) { sweep = now + 60e3; for (const [k, v] of hits) if (v.end < now) hits.delete(k); }
     if (!h || h.end < now) { hits.set(key, { n: 1, end: now + 3600e3 }); return false; }
     return ++h.n > max;
   };
   const no = (c, code, status = 400) => c.json({ error: code }, status);
 
   app.onError((e, c) => { console.error(e); return c.json({ error: 'server' }, 500); });
+  app.use(compress());
   app.use(secureHeaders({
     contentSecurityPolicy: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ['https://fonts.gstatic.com'], imgSrc: ["'self'", 'blob:', 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"] },
     strictTransportSecurity: baseURL.startsWith('https:') ? 'max-age=31536000' : false,
   }));
+  // ডেটাবেস শূন্য অক্ষর নেয় না: এমন ঠিকানা নেই
+  app.use(async (c, next) => /%00/.test(c.req.url) ? c.text('Not found', 404) : next());
   // বড় ফাইল শুধু লগ ইন করা আয়োজকের কাছ থেকে নেওয়া হয়, আর প্ল্যান অনুযায়ী
-  const FORM = /^\/api\/(campaigns(\/[^/]+)?|brand)$/, size = (c, n) => bodyLimit({ maxSize: n, onError: c => no(c, 'big', 413) });
+  const FORM = /^\/api\/(campaigns(\/[^/]+)?|brand|avatar)$/, size = (c, n) => bodyLimit({ maxSize: n, onError: c => no(c, 'big', 413) });
   app.use('/api/*', async (c, next) => {
     if (!FORM.test(c.req.path) || !['POST', 'PUT'].includes(c.req.method)) return size(c, 64 * 1024)(c, next);
     const u = await me(c);
     if (!u) return no(c, 'login', 401);
-    return size(c, c.req.path == '/api/brand' ? 2e6 : u.plan == 'starter' && !u.teams.length ? 6 * 1024 * 1024 : 44 * 1024 * 1024)(c, next);
+    return size(c, c.req.path == '/api/brand' ? 2e6 : c.req.path == '/api/avatar' ? 9e6 : u.plan == 'starter' && !u.teams.length ? 6 * 1024 * 1024 : 44 * 1024 * 1024)(c, next);
   });
 
   const withIp = c => { const h = new Headers(c.req.raw.headers); h.delete('x-ek-ip'); const ip = ipOf(c); if (ip) h.set('x-ek-ip', ip); return h; };
@@ -67,14 +73,14 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   // অন্য সাইট থেকে আসা বদলের অনুরোধ নেওয়া হয় না
   app.use('/api/*', async (c, next) => {
     if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') != new URL(baseURL).origin) return no(c, 'origin', 403);
-    c.set('ip', ipOf(c) || 'unknown');
+    c.set('ip', network(ipOf(c)) || 'unknown');
     c.header('Cache-Control', 'no-store');
     await next();
   });
   async function me(c) {
     if (c.get('me') !== undefined) return c.get('me');
     const s = await auth.api.getSession({ headers: c.req.raw.headers });
-    const [u] = s ? await q(`select u.id, u.name, u.email, u."emailVerified" as verified, u.bio, u.role, ${PLAN} as plan, u.plan as had, u."planUntil" as until, u."mailMilestone" as mm, u."mailReport" as mr,
+    const [u] = s ? await q(`select u.id, u.name, u.email, u."emailVerified" as verified, u.bio, u.role, ${PLAN} as plan, u.plan as had, u."planUntil" as until, u."mailMilestone" as mm, u."mailReport" as mr, (select at from avatar where user_id = u.id) as av,
       (select coalesce(json_agg(json_build_object('id', o.id, 'name', o.name)), '[]') from team t join "user" o on o.id = t.owner_id where t.member_id = u.id and not o.suspended and o.plan = 'institution' and (o."planUntil" is null or o."planUntil" > now())) as teams
       from "user" u where u.id = $1 and not u.suspended`, [s.user.id]) : [];
     c.set('me', u || null);
@@ -88,7 +94,7 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
       q('select t.id::text, t.email, t.member_id is not null as joined from team t where t.owner_id = $1 order by t.id', [u.id]),
       q('select colour, logo is not null as logo from brand where user_id = $1', [u.id]),
       q('select cycle, amount, state, created_at as at from plan_order where user_id = $1 order by created_at desc limit 12', [u.id])]);
-    return { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', admin: u.role == 'admin', plan: u.plan, until: u.plan == 'starter' ? null : u.until, ended: u.plan == 'starter' && u.had != 'starter' ? u.until : null, orders, max: MAX_FRAMES[u.plan], mm: u.mm, mr: u.mr, teams: u.teams, order: order || null, invites, team, brand: brand || null };
+    return { id: u.id, name: u.name, email: u.email, verified: u.verified, bio: u.bio || '', av: u.av, admin: u.role == 'admin', plan: u.plan, until: u.plan == 'starter' ? null : u.until, ended: u.plan == 'starter' && u.had != 'starter' ? u.until : null, orders, max: MAX_FRAMES[u.plan], mm: u.mm, mr: u.mr, teams: u.teams, order: order || null, invites, team, brand: brand || null };
   };
   const json = async c => { try { const b = await c.req.json(); return b && typeof b == 'object' ? b : {}; } catch { return {}; } };
   // নোটিফিকেশন: মেইল না গেলে মূল কাজ আটকায় না
@@ -123,30 +129,39 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   app.get('/api/campaigns/:id', async c => { const { r } = await look(c, c.req.param('id')); return r ? c.json(r) : no(c, 'missing', 404); });
   app.post('/api/open/:id', async c => {
     const id = c.req.param('id');
-    if (limited('open' + id + c.get('ip'), 30)) return no(c, 'slow', 429);
     const { level, code } = await look(c, id);
     if (!level) return no(c, 'missing', 404);
     if (level == 'locked') {
-      if (!same(text((await json(c)).code, 20) ?? '', code)) return no(c, 'code', 403);
+      // শুধু ভুল কোড গোনা হয়: এক নেটওয়ার্কের অনেকে ঠিক কোড দিলে কেউ আটকায় না
+      const good = same(text((await json(c)).code, 20) ?? '', code), wrong = hits.get('open' + id + c.get('ip'));
+      if (limits && wrong?.n >= 30 && wrong.end > Date.now()) return no(c, 'slow', 429);
+      if (!good) { limited('open' + id + c.get('ip'), 30); return no(c, 'code', 403); }
       setCookie(c, 'ek_' + id, seal(id, code), { httpOnly: true, sameSite: 'Lax', secure: baseURL.startsWith('https:'), path: '/', maxAge: 30 * 86400 });
     }
     return c.json({ ok: true });
   });
-  app.get('/api/creators', async c => c.json(await q(`select u.id, u.name, u.bio, (array_agg(c.id order by c.created_at desc))[1] as fc, (select f.id from frame f where f.campaign_id = (array_agg(c.id order by c.created_at desc))[1] order by f.pos, f.id limit 1) as ff ${FROM} where ${LISTED} group by u.id order by max(c.created_at) desc limit 60`)));
+  app.get('/api/creators', async c => c.json(await q(`select u.id, u.name, u.bio, (select at from avatar where user_id = u.id) as av, (array_agg(c.id order by c.created_at desc))[1] as fc, (select f.id from frame f where f.campaign_id = (array_agg(c.id order by c.created_at desc))[1] order by f.pos, f.id limit 1) as ff ${FROM} where ${LISTED} group by u.id order by max(c.created_at) desc limit 60`)));
   app.get('/api/creators/:id', async c => {
-    const id = c.req.param('id'), list = await q(`select ${COLS}, u.bio ${FROM} where ${LISTED} and u.id = $1 order by c.created_at desc limit 60`, [id]);
-    return list.length ? c.json({ id, name: list[0].oname, bio: list[0].bio || '', brand: list[0].brand, list: list.map(({ bio, ...r }) => r) }) : no(c, 'missing', 404);
+    const id = c.req.param('id'), list = await q(`select ${COLS}, u.bio, (select at from avatar where user_id = u.id) as av ${FROM} where ${LISTED} and u.id = $1 order by c.created_at desc limit 60`, [id]);
+    return list.length ? c.json({ id, name: list[0].oname, bio: list[0].bio || '', av: list[0].av, brand: list[0].brand, list: list.map(({ bio, av, ...r }) => r) }) : no(c, 'missing', 404);
   });
+  // শেয়ারের ছবি বানানো ভারী কাজ, আর একটি ফ্রেম আইডির ছবি কখনো বদলায় না: শেষ ২০০টি মনে রাখা হয়
+  const made = new Map(), shared = (png, n) => { let p = made.get(n); if (!p) { p = preview(png); p.catch(() => made.delete(n)); if (made.size >= 200) made.delete(made.keys().next().value); } made.delete(n); made.set(n, p); return p; };
   const image = async (c, col, type, map = x => x) => {
     const id = c.req.param('id'), n = parseInt(c.req.param('n')), { level, r } = await look(c, id);
     if (!level || level == 'locked' || !r.fr.includes(n)) return c.notFound();
     const [f] = await q(`select ${col} as b from frame where id = $1`, [n]);
     if (!f) return c.notFound();
-    return c.body(await map(f.b), 200, { 'Content-Type': type, 'Cache-Control': level == 'open' && r.vis != 'private' ? 'public, max-age=300' : 'private, no-store' });
+    return c.body(await map(f.b, n), 200, { 'Content-Type': type, 'Cache-Control': level == 'open' && r.vis != 'private' ? 'public, max-age=300' : 'private, no-store' });
   };
   app.get('/f/:id/:n{[0-9]+\\.png}', c => image(c, 'png', 'image/png'));
   app.get('/s/:id/:n{[0-9]+\\.webp}', c => image(c, 'small', 'image/webp'));
-  app.get('/og/:id/:n{[0-9]+\\.jpg}', c => image(c, 'png', 'image/jpeg', preview));
+  app.get('/og/:id/:n{[0-9]+\\.jpg}', c => image(c, 'png', 'image/jpeg', shared));
+  // প্রোফাইল ছবি: যাঁর উন্মুক্ত ক্যাম্পেইন আছে তাঁরটা সবাই দেখেন, নিজেরটা সব সময়
+  app.get('/a/:id', async c => {
+    const id = c.req.param('id'), own = (await me(c))?.id == id, [r] = await q(`select a.img from avatar a where a.user_id = $1 and ($2 or exists (select 1 ${FROM} where u.id = $1 and ${LISTED}))`, [id, own]);
+    return r ? c.body(r.img, 200, { 'Content-Type': 'image/webp', 'Cache-Control': own ? 'private, max-age=300' : 'public, max-age=300' }) : c.notFound();
+  });
   app.get('/logo/:id', async c => {
     const [r] = await q(`select b.logo from brand b join "user" u on u.id = b.user_id where u.id = $1 and b.logo is not null and not u.suspended and ${PLAN} = 'institution'`, [c.req.param('id')]);
     return r ? c.body(r.logo, 200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }) : c.notFound();
@@ -211,7 +226,7 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
     while (slots.length < frames.length) slots.push(order.length + slots.length);
     return { title, desc, cat, vis, code, keep, at: keep.map(x => order.indexOf(x)), frames, slots };
   };
-  const tx = async fn => { const db = await pool.connect(); try { await db.query('begin'); const r = await fn(db); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } finally { db.release(); } };
+  const tx = async fn => { const db = await pool.connect(); let bad; try { await db.query('begin'); const r = await fn(db); await db.query('commit'); return r; } catch (e) { await db.query('rollback').catch(x => { bad = x; }); throw e; } finally { db.release(bad); } };
   const addFrames = async (db, id, { frames, slots }) => { for (const [i, f] of frames.entries()) await db.query('insert into frame (campaign_id, png, small, pos) values ($1, $2, $3, $4)', [id, f.png, f.small, slots[i]]); };
   app.post('/api/campaigns', async c => {
     const u = await me(c), as = c.req.query('as'), own = !as || as == u.id;
@@ -295,7 +310,7 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
   });
 
   // প্ল্যান, ব্র্যান্ড, দল, পছন্দ
-  for (const p of ['/api/orders', '/api/prefs', '/api/brand', '/api/team']) app.use(p, async (c, next) => await me(c) ? next() : no(c, 'login', 401));
+  for (const p of ['/api/orders', '/api/prefs', '/api/brand', '/api/team', '/api/avatar']) app.use(p, async (c, next) => await me(c) ? next() : no(c, 'login', 401));
   app.post('/api/orders', async c => {
     const u = await me(c), b = await json(c), ref = text(b.ref, 60);
     if (!Object.hasOwn(PRICES, b.cycle ?? '') || ref == null) return no(c, 'fields');
@@ -311,9 +326,20 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
     await q('update "user" set "mailMilestone" = $2, "mailReport" = $3 where id = $1', [(await me(c)).id, b.mm, b.mr]);
     return c.json({ ok: true });
   });
+  app.post('/api/avatar', async c => {
+    const u = await me(c);
+    if (limited('avatar' + u.id, 30)) return no(c, 'slow', 429);
+    let b; try { b = await c.req.parseBody(); } catch { return no(c, 'fields'); }
+    const img = b.img instanceof File && b.img.size ? await readAvatar(Buffer.from(await b.img.arrayBuffer())) : null;
+    if (!img) return no(c, 'badlogo');
+    await q('insert into avatar (user_id, img) values ($1, $2) on conflict (user_id) do update set img = excluded.img, at = excluded.at', [u.id, img]);
+    return c.json({ ok: true });
+  });
+  app.delete('/api/avatar', async c => { await q('delete from avatar where user_id = $1', [(await me(c)).id]); return c.json({ ok: true }); });
   app.post('/api/brand', async c => {
     const u = await me(c);
     if (u.plan != 'institution') return no(c, 'plan', 403);
+    if (limited('brand' + u.id, 60)) return no(c, 'slow', 429);
     let b; try { b = await c.req.parseBody(); } catch { return no(c, 'fields'); }
     const colour = String(b.colour || '').toLowerCase(), file = b.logo instanceof File && b.logo.size ? b.logo : null;
     if (!/^#[0-9a-f]{6}$/.test(colour)) return no(c, 'fields');
@@ -398,6 +424,12 @@ export async function makeApp({ pool, auth, secret, baseURL, mail, google, payNo
     const over = await q(`update "user" set "endedFor" = "planUntil" where plan = 'organiser' and "planUntil" between now() - interval '3 days' and now() and "endedFor" is distinct from "planUntil" returning id`);
     for (const x of soon) await notify(x.id, null, 'Ek Frame: your plan ends soon / আপনার প্ল্যানের মেয়াদ শেষ হচ্ছে', `Your Organiser plan ends within 3 days. Extend it to keep detailed results and photos without our mark.\nআপনার আয়োজক প্ল্যানের মেয়াদ ৩ দিনের মধ্যে শেষ হবে। বিস্তারিত ফলাফল ও চিহ্নছাড়া ছবি রাখতে মেয়াদ বাড়ান।\n\n${baseURL}/plan`);
     for (const x of over) await notify(x.id, null, 'Ek Frame: your plan has ended / আপনার প্ল্যানের মেয়াদ শেষ', `Your Organiser plan has ended. Your campaigns and links still work, and your results are kept.\nআপনার আয়োজক প্ল্যানের মেয়াদ শেষ। ক্যাম্পেইন ও লিংক আগের মতোই চলবে, ফলাফলও রাখা আছে।\n\n${baseURL}/plan`);
+  };
+  // প্রতি ঘণ্টায় চলে: মেয়াদ শেষ হওয়া লগ ইন ও লিংকের তথ্য মোছে
+  app.tidy = async () => {
+    await q('delete from "session" where "expiresAt" < now()');
+    await q('delete from "verification" where "expiresAt" < now()');
+    await q('delete from "rateLimit" where "lastRequest" < $1', [Date.now() - 86400e3]);
   };
   app.all('/api/*', c => no(c, 'missing', 404));
 

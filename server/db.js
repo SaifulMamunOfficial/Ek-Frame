@@ -3,8 +3,10 @@ import { readdir, readFile } from 'node:fs/promises';
 
 export function connect(url) {
   if (!url) throw new Error('DATABASE_URL is missing. Copy .env.example to .env and fill it in.');
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 10000, statement_timeout: 20000 });
   pool.on('error', e => console.error('database connection lost:', e.message));
+  // কাজের মাঝখানে সংযোগ ছিঁড়লেও সার্ভার যেন বন্ধ না হয়
+  pool.on('connect', c => c.on('error', () => {}));
   return pool;
 }
 
@@ -12,6 +14,7 @@ export function connect(url) {
 export async function migrate(pool) {
   const dir = new URL('./migrations/', import.meta.url), c = await pool.connect();
   try {
+    await c.query('set statement_timeout = 0');
     await c.query('select pg_advisory_lock(7072001)');
     await c.query('create table if not exists migration (name text primary key, ran_at timestamptz not null default now())');
     const done = new Set((await c.query('select name from migration')).rows.map(r => r.name));
@@ -26,6 +29,6 @@ export async function migrate(pool) {
     }
   } finally {
     await c.query('select pg_advisory_unlock(7072001)').catch(() => {});
-    c.release();
+    c.release(true);
   }
 }

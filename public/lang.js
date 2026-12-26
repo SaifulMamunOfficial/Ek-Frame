@@ -78,6 +78,26 @@ gach|I Planted a Tree|গাছ লাগিয়েছি আমি
 gachD|For planting days and green clubs|বৃক্ষরোপণ ও পরিবেশ ক্লাবের জন্য
 nobin|Hello, Freshers|নবীনবরণ
 nobinD|Welcome the new students|নতুন শিক্ষার্থীদের স্বাগত জানান
+shadhinota|Independence Day|স্বাধীনতার মার্চ
+shadhinotaD|Profile frame for 26 March|২৬ মার্চের প্রোফাইল ফ্রেম
+puja|Durga Puja Greetings|শারদীয় শুভেচ্ছা
+pujaD|Share the joy of Durga Puja|দুর্গাপূজার আনন্দ ভাগ করে নিন
+borodin|Merry Christmas|শুভ বড়দিন
+borodinD|Greetings for 25 December|২৫ ডিসেম্বরের শুভেচ্ছা
+nobborsho|Happy New Year|ইংরেজি নববর্ষের শুভেচ্ছা
+nobborshoD|Welcome the first of January|পয়লা জানুয়ারির শুভেচ্ছা
+shitbostro|Warmth for Winter|শীতার্তের পাশে
+shitbostroD|For winter clothes drives|শীতবস্ত্র সংগ্রহ ও বিতরণের জন্য
+nari|Women’s Day|আন্তর্জাতিক নারী দিবস
+nariD|Stand together on 8 March|৮ মার্চে সবাই একসঙ্গে
+somaborton|Graduation Day|সমাবর্তন
+somabortonD|For new graduates and their families|নতুন স্নাতক ও তাঁদের পরিবারের জন্য
+shikkhok|Thank You, Teacher|প্রিয় শিক্ষক, ধন্যবাদ
+shikkhokD|For Teachers’ Day on 5 October|৫ অক্টোবর শিক্ষক দিবসের জন্য
+newyear|New Year’s Day|ইংরেজি নববর্ষ
+women|Women’s Day|নারী দিবস
+teacher|Teachers’ Day|শিক্ষক দিবস
+xmas|Christmas Day|বড়দিন
 indep|Independence Day|স্বাধীনতা দিবস
 blood|World Blood Donor Day|বিশ্ব রক্তদাতা দিবস
 envi|World Environment Day|বিশ্ব পরিবেশ দিবস
