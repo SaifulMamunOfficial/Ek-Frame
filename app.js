@@ -56,14 +56,19 @@ tabs.forEach((b,i)=>{b.onclick=()=>{if(isOpen(b)&&Date.now()-opened>350)show();e
 head.onpointerleave=e=>{if(e.pointerType=='mouse'){clearTimeout(wait);wait=setTimeout(show,250)}};all('.mega').forEach(m=>{m.onpointerenter=()=>clearTimeout(wait);m.addEventListener('click',e=>{if(e.target.closest('a'))show()})});
 head.addEventListener('focusout',e=>{if(e.relatedTarget&&!head.contains(e.relatedTarget))show()});document.addEventListener('pointerdown',e=>{if(!head.contains(e.target))show()});
 // যেকোনো পেজ থেকে সার্চ
-const finder=$('finder');let at=0;
-const mark=n=>{const r=all('#fr a');if(!r.length)return $('fq').removeAttribute('aria-activedescendant');at=(n+r.length)%r.length;r.forEach((a,i)=>a.setAttribute('aria-selected',i==at));$('fq').setAttribute('aria-activedescendant',r[at].id);r[at].scrollIntoView({block:'nearest'})};
-function seek(){const v=$('fq').value.trim().toLowerCase(),fs=F.filter(f=>!v||has(f,v)).slice(0,v?6:4),ps=['explore','create','pricing','how','faq','login','signup'].filter(k=>!v||Object.values(LANGS).some(l=>l.text[k].toLowerCase().includes(v))).slice(0,v?7:3);let n=0;
- $('fr').innerHTML=(fs.length?`<h3 role="presentation">${t('frames')}</h3>`:'')+fs.map(f=>`<a role="option" tabindex="-1" id="fo${n++}" href="#frame-${f.id}"><canvas></canvas><span><b>${esc(title(f))}</b><small>${esc(desc(f))}</small></span></a>`).join('')+(ps.length?`<h3 role="presentation">${t('pages')}</h3>`:'')+ps.map(k=>`<a role="option" tabindex="-1" id="fo${n++}" href="#${k}"><b>${t(k)}</b></a>`).join('')||`<p>${t('none')}</p>`;
- all('#fr canvas').forEach((c,i)=>thumb(c,fs[i]));mark(0)}
-const seekOpen=()=>{show();if(drawer.open)drawer.close();if(!finder.open){$('fq').value='';finder.showModal();seek();$('fq').focus()}};
-all('[data-find]').forEach(b=>b.onclick=seekOpen);$('fx').onclick=()=>finder.close();$('fq').oninput=seek;finder.onclick=e=>{if(e.target==finder||e.target.closest('a'))finder.close()};
-$('fq').onkeydown=e=>{if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();mark(at+(e.key=='ArrowDown'?1:-1))}else if(e.key=='Enter'){e.preventDefault();all('#fr a')[at]?.click()}};
+const fq=$('fq'),fr=$('fr'),opts=()=>all('#fr a');let at=-1;
+const mark=n=>{const r=opts();at=r.length?(n+r.length)%r.length:-1;r.forEach((a,i)=>a.setAttribute('aria-selected',i==at));if(at<0)return fq.removeAttribute('aria-activedescendant');fq.setAttribute('aria-activedescendant',r[at].id);r[at].scrollIntoView({block:'nearest'})};
+const hide=()=>{fr.hidden=true;at=-1;fq.setAttribute('aria-expanded',false);fq.removeAttribute('aria-activedescendant')},leave=()=>{hide();head.classList.remove('finding')};
+function seek(){const v=fq.value.trim().toLowerCase();if(!v)return hide();const fs=F.filter(f=>has(f,v)).slice(0,5),ps=['explore','create','pricing','how','faq','login','signup'].filter(k=>Object.values(LANGS).some(l=>l.text[k].toLowerCase().includes(v)));let n=0;const opt=(h,b)=>`<a role="option" tabindex="-1" aria-selected="false" id="fo${n++}" href="#${h}">${b}</a>`;
+ fr.innerHTML=(fs.length?`<h3 role="presentation">${t('frames')}</h3>`+fs.map(f=>opt('frame-'+f.id,`<canvas></canvas><span><b>${esc(title(f))}</b><small>${esc(desc(f))}</small></span>`)).join('')+opt('explore',`<b data-all>${t('allres')}</b>`):'')+(ps.length?`<h3 role="presentation">${t('pages')}</h3>`+ps.map(k=>opt(k,`<b>${t(k)}</b>`)).join(''):'')||`<p>${t('none')}</p>`;
+ all('#fr canvas').forEach((c,i)=>thumb(c,fs[i]));at=-1;fq.removeAttribute('aria-activedescendant');fr.hidden=false;fq.setAttribute('aria-expanded',true)}
+const results=()=>{$('q').value=fq.value;cat='all';list();leave();fq.blur();location.hash='explore'};
+const seekOpen=()=>{show();if(drawer.open)drawer.close();head.classList.add('finding');fq.focus();fq.select()};
+all('[data-find]').forEach(b=>b.onclick=seekOpen);$('fx').onclick=()=>{fq.value='';leave();$('fm').focus()};fq.oninput=seek;fq.onfocus=()=>{show();seek()};
+$('find').onsubmit=e=>{e.preventDefault();if(at>=0)opts()[at].click();else if(fq.value.trim())results()};
+fr.onpointerdown=e=>e.preventDefault();fr.onclick=e=>{const a=e.target.closest('a');if(!a)return;if(a.querySelector('[data-all]')){e.preventDefault();return results()}fq.value='';leave();fq.blur()};
+fq.onblur=e=>{if(!$('find').contains(e.relatedTarget))leave()};
+fq.onkeydown=e=>{if((e.key=='ArrowDown'||e.key=='ArrowUp')&&!fr.hidden){e.preventDefault();mark(at<0&&e.key=='ArrowUp'?-1:at+(e.key=='ArrowDown'?1:-1))}else if(e.key=='Escape'){e.preventDefault();if(fr.hidden)fq.blur();else hide()}};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();seekOpen()}else if(e.key=='Escape'){const b=tabs.find(isOpen);if(b){show();b.focus()}}});
 if(/Mac|iP/.test(navigator.platform))document.querySelector('kbd').textContent='⌘ K';
 const drawer=$('drawer');$('menu').onclick=()=>drawer.showModal();$('shut').onclick=()=>drawer.close();drawer.onclick=e=>{if(e.target==drawer||e.target.closest('a'))drawer.close()};

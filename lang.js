@@ -176,4 +176,4 @@ faqN|Photos, accounts and file rules|ছবি, অ্যাকাউন্ট �
 search|Search|সার্চ
 pages|Pages|পেজ
 frames|Frames|ফ্রেম
-keys|Use the arrow keys to move and Enter to open|তীর চিহ্নে সরুন, Enter চেপে খুলুন`.split('\n').forEach(l=>{const[k,en,bn]=l.split('|');LANGS.en.text[k]=en;LANGS.bn.text[k]=bn});
+allres|See all results|সব ফলাফল দেখুন`.split('\n').forEach(l=>{const[k,en,bn]=l.split('|');LANGS.en.text[k]=en;LANGS.bn.text[k]=bn});
